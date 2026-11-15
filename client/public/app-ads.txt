@@ -1,0 +1,3 @@
+# app-ads.txt da Velha Infinita (app Android com Google AdMob).
+# Ainda sem a linha do AdMob: ela será colada aqui quando a conta AdMob existir.
+# Passo a passo em client/README.md, seção "app-ads.txt".

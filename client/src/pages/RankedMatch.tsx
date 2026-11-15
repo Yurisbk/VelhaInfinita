@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import PlayerSetup, { PlayerConfig } from '../components/PlayerSetup';
-import OnlineMatch, { ErrorBanner, SearchingCard } from '../components/OnlineMatch';
+import OnlineMatch, { ConnectionNotice, ErrorBanner, SearchingCard } from '../components/OnlineMatch';
 import Leaderboard from '../components/Leaderboard';
 import { useMatchSocket } from '../hooks/useMatchSocket';
 import { usePlayer } from '../context/PlayerContext';
@@ -10,23 +10,26 @@ import { api, PlayerStats } from '../services/api';
 
 export default function RankedMatch() {
   const navigate = useNavigate();
-  const { playerId, playerName } = usePlayer();
+  const { playerId, playerName, hasConsented, mayHaveProfile, profileVersion } = usePlayer();
   const match = useMatchSocket();
   const [playerConfig, setPlayerConfig] = useState<PlayerConfig | null>(null);
   const [me, setMe] = useState<PlayerStats | null>(null);
   const [leaderboard, setLeaderboard] = useState<PlayerStats[] | null>(null);
   const { phase } = match;
 
-  // Refresh ranking whenever we are back on the setup screen (e.g. after a game).
+  // Refresh ranking whenever we are back on the setup screen (e.g. after a game), and again when the server
+  // applies a result that arrives later (giving up mid-game: elo_update comes after the screen is back).
   useEffect(() => {
     if (phase !== 'idle') return;
     let cancelled = false;
-    api.getPlayer(playerId).then((p) => { if (!cancelled) setMe(p); });
+    // Same rule as Home: no lookup by id before consent, nor for a fresh id with no profile yet.
+    if (hasConsented && mayHaveProfile) api.getPlayer(playerId).then((p) => { if (!cancelled) setMe(p); });
+    else setMe(null);
     api.getLeaderboard()
       .then((list) => { if (!cancelled) setLeaderboard(list); })
       .catch(() => { if (!cancelled) setLeaderboard([]); });
     return () => { cancelled = true; };
-  }, [phase, playerId]);
+  }, [phase, playerId, hasConsented, mayHaveProfile, profileVersion]);
 
   function handleSearch(cfg: PlayerConfig) {
     setPlayerConfig(cfg);
@@ -35,19 +38,20 @@ export default function RankedMatch() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-      <motion.h1
+      <m.h1
         className="text-2xl font-black text-center"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
         🏆 Partida Ranqueada
-      </motion.h1>
+      </m.h1>
 
+      <ConnectionNotice message={match.connectionNotice} />
       <ErrorBanner message={match.error} />
 
       {/* No AnimatePresence here: phase changes must render immediately, even in a background tab */}
         {phase === 'idle' && (
-          <motion.div
+          <m.div
             key="setup"
             className="w-full flex flex-col items-center gap-6"
             initial={{ opacity: 0, scale: 0.95 }}
@@ -68,7 +72,7 @@ export default function RankedMatch() {
               <div>
                 <p className="text-2xl font-black tabular-nums">
                   <span className="text-green-400">{me?.rankedWins ?? 0}</span>
-                  <span className="text-white/30 text-base"> / </span>
+                  <span className="text-white/60 text-base"> / </span>
                   <span className="text-red-400">{me?.rankedLosses ?? 0}</span>
                 </p>
                 <p className="text-white/50 text-xs mt-1">V / D</p>
@@ -86,11 +90,11 @@ export default function RankedMatch() {
             <div className="card w-full max-w-sm space-y-3">
               <p className="font-bold text-sm text-white/70">Top 10</p>
               <Leaderboard players={leaderboard} highlightName={me ? me.name : playerName} />
-              <p className="text-white/30 text-xs text-center">
+              <p className="text-white/60 text-xs text-center">
                 Vitória ganha e derrota perde ELO (K=32). Abandonar conta como derrota.
               </p>
             </div>
-          </motion.div>
+          </m.div>
         )}
 
         {phase === 'searching' && (

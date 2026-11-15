@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { Cell as CellType } from '../utils/gameLogic';
 
 interface CellProps {
@@ -54,7 +54,7 @@ export default function Cell({
         : 'rgba(255,255,255,0.10)';
 
   return (
-    <motion.button
+    <m.button
       className="relative aspect-square flex items-center justify-center rounded-2xl cursor-pointer select-none transition-colors duration-200 border-2 focus:outline-none overflow-hidden"
       style={{
         background: cellBg,
@@ -73,7 +73,7 @@ export default function Cell({
       aria-label={value ? `Célula ${index + 1}: ${value}` : `Célula ${index + 1}: vazia`}
     >
       {value && (
-        <motion.span
+        <m.span
           // key forces re-mount on piece placement and on fading state change,
           // ensuring the entry animation always runs (fixes mobile O visibility)
           key={`${index}-${value}-${String(isFading)}`}
@@ -101,19 +101,19 @@ export default function Cell({
           }}
         >
           {value}
-        </motion.span>
+        </m.span>
       )}
 
       {isFading && value && (
-        <motion.span
+        <m.span
           className="absolute text-[10px] font-bold tracking-wide"
           style={{ color: '#fb923c', bottom: 4, right: 6, opacity: 0.85 }}
           animate={{ opacity: [0.6, 1, 0.6] }}
           transition={{ duration: 1, repeat: Infinity }}
         >
           vai sumir
-        </motion.span>
+        </m.span>
       )}
-    </motion.button>
+    </m.button>
   );
 }

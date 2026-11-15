@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import Board from '../components/Board';
 import GameStatus from '../components/GameStatus';
 import PlayerSetup, { PlayerConfig } from '../components/PlayerSetup';
@@ -22,13 +22,13 @@ export default function LocalGame() {
   if (!config) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-        <motion.h1
+        <m.h1
           className="text-2xl font-black text-center"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
         >
           👥 Dois Jogadores
-        </motion.h1>
+        </m.h1>
         <PlayerSetup mode="local" onConfirm={handleConfig} onBack={() => navigate('/')} />
       </div>
     );
@@ -39,15 +39,15 @@ export default function LocalGame() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-      <motion.h1
+      <m.h1
         className="text-xl sm:text-2xl font-black text-center break-words max-w-sm"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        👥 {config.player1Name} <span className="text-white/40">vs</span> {config.player2Name}
-      </motion.h1>
+        👥 {config.player1Name} <span className="text-white/60">vs</span> {config.player2Name}
+      </m.h1>
 
-      <motion.div
+      <m.div
         className="card w-full max-w-sm space-y-5"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -69,9 +69,9 @@ export default function LocalGame() {
             Menu
           </Link>
         </div>
-      </motion.div>
+      </m.div>
 
-      <p className="text-white/40 text-xs text-center max-w-xs">
+      <p className="text-white/60 text-xs text-center max-w-xs">
         A peça com borda pontilhada laranja desaparece quando o dono dela jogar de novo.
       </p>
     </div>

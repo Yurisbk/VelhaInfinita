@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, FormEvent, ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { m as motion } from 'framer-motion'; // alias: this file already uses `m` for local variables
 
 type Avg = Record<string, { avg: number; count: number }>;
 
@@ -102,7 +102,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-sm font-bold text-white/50 uppercase tracking-widest">{title}</h2>
-        {hint && <p className="text-white/30 text-xs">{hint}</p>}
+        {hint && <p className="text-white/60 text-xs">{hint}</p>}
       </div>
       {children}
     </section>
@@ -114,7 +114,7 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
     <div className="card flex flex-col gap-1 min-w-0">
       <p className="text-white/50 text-xs uppercase tracking-wider truncate">{label}</p>
       <p className="text-3xl font-black tabular-nums truncate">{value}</p>
-      {sub && <p className="text-white/40 text-xs">{sub}</p>}
+      {sub && <p className="text-white/60 text-xs">{sub}</p>}
     </div>
   );
 }
@@ -146,7 +146,7 @@ function BarChart({
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit);
   const max = Math.max(...entries.map(([, v]) => v), 1);
-  if (entries.length === 0) return <p className="text-white/30 text-sm">Nenhum dado ainda</p>;
+  if (entries.length === 0) return <p className="text-white/60 text-sm">Nenhum dado ainda</p>;
   return (
     <div className="space-y-2">
       {entries.map(([key, value]) => (
@@ -179,12 +179,12 @@ function Table({
   /** How many leading columns are text (left-aligned); the rest are numbers */
   leftCols?: number;
 }) {
-  if (rows.length === 0) return <p className="text-white/30 text-sm">{empty}</p>;
+  if (rows.length === 0) return <p className="text-white/60 text-sm">{empty}</p>;
   return (
     <div className="overflow-x-auto -mx-2">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-white/40 text-xs border-b border-white/10">
+          <tr className="text-white/60 text-xs border-b border-white/10">
             {head.map((h, i) => (
               <th key={h} className={`pb-2 px-2 font-medium whitespace-nowrap ${i < leftCols ? 'text-left' : 'text-right'}`}>{h}</th>
             ))}
@@ -337,7 +337,7 @@ export default function AdminDashboard() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black">📊 Painel Admin</h1>
-          <p className="text-white/40 text-xs mt-1">
+          <p className="text-white/60 text-xs mt-1">
             {lastRefresh
               ? `Atualizado às ${lastRefresh.toLocaleTimeString('pt-BR')} · atualiza a cada 15s`
               : 'Carregando…'}
@@ -360,7 +360,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {!data && loading && <p className="text-white/40 text-sm text-center py-12">Carregando métricas…</p>}
+      {!data && loading && <p className="text-white/60 text-sm text-center py-12">Carregando métricas…</p>}
 
       {data && p && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-10">
@@ -401,7 +401,7 @@ export default function AdminDashboard() {
                   format={(v) => `${v} · ${pct(v, finishedTotal)}`}
                   labelWidth="w-24"
                 />
-                <p className="text-white/40 text-xs">Se X vence muito mais, quem começa tem vantagem.</p>
+                <p className="text-white/60 text-xs">Se X vence muito mais, quem começa tem vantagem.</p>
               </div>
             </div>
 
@@ -440,7 +440,7 @@ export default function AdminDashboard() {
                   ];
                 })}
               />
-              <p className="text-white/40 text-xs mt-3">
+              <p className="text-white/60 text-xs mt-3">
                 Muitos timeouts = pouca gente online ao mesmo tempo. Considere sugerir “vs CPU” enquanto o jogador espera.
               </p>
             </div>
@@ -459,9 +459,9 @@ export default function AdminDashboard() {
                 showZero
               />
               {cpuRows.length > 0 && cpuRows.every((r) => r.human === 0) && (
-                <p className="text-white/40 text-xs mt-3">Ninguém venceu a CPU ainda.</p>
+                <p className="text-white/60 text-xs mt-3">Ninguém venceu a CPU ainda.</p>
               )}
-              <p className="text-white/40 text-xs mt-3">
+              <p className="text-white/60 text-xs mt-3">
                 Ideal: a taxa cai a cada nível. Se “Fácil” fica abaixo de ~60%, a CPU está difícil demais para iniciantes.
               </p>
             </div>
@@ -531,7 +531,7 @@ export default function AdminDashboard() {
                   rows={m.recentGames.map((g) => [
                     <span key="m">
                       {modeLabel(g.mode)}
-                      {g.difficulty && <span className="text-white/40"> · {DIFF_LABEL[g.difficulty] ?? g.difficulty}</span>}
+                      {g.difficulty && <span className="text-white/60"> · {DIFF_LABEL[g.difficulty] ?? g.difficulty}</span>}
                       {g.abandoned && <span className="text-orange-300"> · abandono</span>}
                     </span>,
                     g.winner === 'none' ? '—' : g.winner,

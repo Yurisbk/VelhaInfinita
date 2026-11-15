@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { GameState, createInitialState } from '../utils/gameLogic';
 import { serverOrigin } from '../services/api';
+import { usePlayer, readConsentedId } from '../context/PlayerContext';
 
 export type MatchPhase = 'idle' | 'searching' | 'waiting' | 'playing' | 'ended';
 export type RematchState = 'idle' | 'waiting' | 'opponent_wants';
@@ -22,10 +23,16 @@ export interface EloChange {
  * The socket is disconnected on unmount, so leaving the page mid-game ends
  * the match on the server (the opponent wins by abandonment) instead of
  * leaving a ghost player in the room.
+ *
+ * Every join re-checks the consent cookies first (another tab may have deleted the data).
  */
 export function useMatchSocket() {
+  const { confirmConsent, markProfile } = usePlayer();
   const socketRef = useRef<Socket | null>(null);
   const phaseRef = useRef<MatchPhase>('idle');
+  const rankedRef = useRef(false);
+  // "Desistir" in a ranked game: the elo_update is still on its way when the player may already leave the page.
+  const awaitingEloRef = useRef(false);
 
   const [phase, setPhaseState] = useState<MatchPhase>('idle');
   const [mySymbol, setMySymbol] = useState<Symbol | null>(null);
@@ -37,6 +44,8 @@ export function useMatchSocket() {
   const [opponentLeft, setOpponentLeft] = useState<OpponentLeft>(null);
   const [eloChange, setEloChange] = useState<EloChange | null>(null);
   const [error, setError] = useState('');
+  const [connected, setConnected] = useState(false);
+  const [waking, setWaking] = useState(false);
 
   const setPhase = useCallback((p: MatchPhase) => {
     phaseRef.current = p;
@@ -58,10 +67,11 @@ export function useMatchSocket() {
     const s = io(serverOrigin, { transports: ['websocket', 'polling'] });
     socketRef.current = s;
 
-    s.on('connect', () => setError(''));
-    s.on('connect_error', () => setError('Não foi possível conectar ao servidor. Tentando novamente…'));
+    // socket.io keeps retrying on connect_error; the "Conectando…"/waking notice covers that wait.
+    s.on('connect', () => setConnected(true));
     s.on('disconnect', (reason) => {
       if (reason === 'io client disconnect') return;
+      setConnected(false);
       // The server drops rooms and queues of a disconnected socket, so there is
       // nothing to resume — go back to the start of the flow.
       if (phaseRef.current !== 'idle') {
@@ -96,7 +106,11 @@ export function useMatchSocket() {
       if (state.winner) setPhase('ended');
     });
 
-    s.on('elo_update', (data: EloChange) => setEloChange(data));
+    s.on('elo_update', (data: EloChange) => {
+      awaitingEloRef.current = false;
+      setEloChange(data);
+      markProfile();
+    });
 
     s.on('opponent_left', ({ winner }: { winner: Symbol | null }) => {
       if (winner) setGameState((prev) => ({ ...prev, winner, fadingCell: null }));
@@ -115,10 +129,30 @@ export function useMatchSocket() {
 
     return () => {
       s.removeAllListeners();
-      s.disconnect();
       socketRef.current = null;
+      // Leaving a ranked game mid-way is an abandon: stay connected for the server's elo_update, so the next
+      // screen reads the new ELO. Not when the consent is gone (data deleted): then there is nothing to wait for.
+      const abandoning = rankedRef.current && phaseRef.current === 'playing';
+      if ((abandoning || awaitingEloRef.current) && readConsentedId()) {
+        const done = () => { clearTimeout(timer); s.disconnect(); };
+        const timer = setTimeout(done, 5000);
+        s.on('elo_update', () => { markProfile(); done(); });
+        if (abandoning) s.emit('leave_room');
+      } else {
+        s.disconnect();
+      }
     };
-  }, [setPhase, resetMatch]);
+  }, [setPhase, resetMatch, markProfile]);
+
+  // Free-tier server sleeps when idle: after 5 s without a connection, say it is waking up.
+  useEffect(() => {
+    if (connected) {
+      setWaking(false);
+      return;
+    }
+    const t = setTimeout(() => setWaking(true), 5000);
+    return () => clearTimeout(t);
+  }, [connected]);
 
   // Server messages like "Não é sua vez." should not stay on screen forever.
   useEffect(() => {
@@ -132,23 +166,29 @@ export function useMatchSocket() {
   }, []);
 
   const createRoom = useCallback((name: string, symbol: Symbol) => {
+    if (!confirmConsent()) return;
     setError('');
+    rankedRef.current = false;
     emit('create_room', { name, symbol });
-  }, [emit]);
+  }, [emit, confirmConsent]);
 
   const joinRoom = useCallback((code: string, name: string) => {
+    if (!confirmConsent()) return;
     setError('');
+    rankedRef.current = false;
     emit('join_room', { code: code.trim().toUpperCase(), name });
-  }, [emit]);
+  }, [emit, confirmConsent]);
 
   const search = useCallback(
     (queue: 'quickmatch' | 'ranked', payload: { name: string; symbol: Symbol; playerId?: string }) => {
+      if (!confirmConsent()) return;
       setError('');
+      rankedRef.current = queue === 'ranked';
       setQueuePosition(1);
       setPhase('searching');
       emit(queue === 'ranked' ? 'join_ranked_queue' : 'join_queue', payload);
     },
-    [emit, setPhase],
+    [emit, setPhase, confirmConsent],
   );
 
   const cancelSearch = useCallback(() => {
@@ -169,6 +209,7 @@ export function useMatchSocket() {
 
   /** Leave the current room (or waiting room) and go back to the start */
   const leave = useCallback(() => {
+    if (rankedRef.current && phaseRef.current === 'playing') awaitingEloRef.current = true;
     emit('leave_room');
     resetMatch();
   }, [emit, resetMatch]);
@@ -184,6 +225,7 @@ export function useMatchSocket() {
     opponentLeft,
     eloChange,
     error,
+    connectionNotice: connected ? '' : waking ? 'O servidor está acordando, isso pode levar até 1 minuto' : 'Conectando…',
     isMyTurn,
     createRoom,
     joinRoom,

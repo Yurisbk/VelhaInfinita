@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { usePlayer } from '../context/PlayerContext';
 import { api, PlayerStats } from '../services/api';
 
@@ -57,18 +57,20 @@ const item = {
 };
 
 export default function Home() {
-  const { playerName, playerId } = usePlayer();
+  const { playerName, playerId, hasConsented, mayHaveProfile, profileVersion } = usePlayer();
   const [stats, setStats] = useState<PlayerStats | null>(null);
 
   useEffect(() => {
+    // Before consent the id stays on this device (same as the app); a fresh id has no ranked profile to look up.
+    if (!hasConsented || !mayHaveProfile) { setStats(null); return; }
     let cancelled = false;
     api.getPlayer(playerId).then((p) => { if (!cancelled) setStats(p); });
     return () => { cancelled = true; };
-  }, [playerId]);
+  }, [playerId, hasConsented, mayHaveProfile, profileVersion]);
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-12">
-      <motion.div
+      <m.div
         className="text-center mb-10"
         initial={{ opacity: 0, y: -30 }}
         animate={{ opacity: 1, y: 0 }}
@@ -82,20 +84,20 @@ export default function Home() {
           Na 4ª jogada, a mais antiga desaparece. Nunca empata!
         </p>
         {playerName && (
-          <p className="text-primary mt-4 font-semibold">
+          <p className="text-indigo-300 mt-4 font-semibold">
             Bem-vindo, {playerName}! 👋
           </p>
         )}
-      </motion.div>
+      </m.div>
 
-      <motion.div
+      <m.div
         variants={container}
         initial="hidden"
         animate="show"
         className="grid gap-4 w-full max-w-2xl grid-cols-1 sm:grid-cols-2"
       >
         {modes.map((mode, i) => (
-          <motion.div
+          <m.div
             key={mode.to}
             variants={item}
             // Odd number of modes: the last card spans both columns instead of sitting alone
@@ -109,12 +111,12 @@ export default function Home() {
               <h2 className="font-bold text-lg mb-1">{mode.title}</h2>
               <p className="text-white/85 text-sm">{mode.desc}</p>
             </Link>
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
+      </m.div>
 
       {/* ELO Stats Bar */}
-      <motion.div
+      <m.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
@@ -143,14 +145,14 @@ export default function Home() {
             </div>
           </Link>
         ) : (
-          <p className="text-white/40 text-sm text-center">
-            Jogue uma <Link to="/ranqueado" className="text-yellow-400 hover:underline">partida ranqueada</Link> para
+          <p className="text-white/60 text-sm text-center">
+            Jogue uma <Link to="/ranqueado" className="text-yellow-400 underline underline-offset-2">partida ranqueada</Link> para
             ver seu ELO e posição aqui.
           </p>
         )}
-      </motion.div>
+      </m.div>
 
-      <motion.div
+      <m.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.6 }}
@@ -163,7 +165,7 @@ export default function Home() {
           <li>A peça que vai sumir fica <strong className="text-orange-400">destacada</strong> antes</li>
           <li>Vence quem formar <strong className="text-white">3 em linha</strong> primeiro</li>
         </ol>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

@@ -18,11 +18,11 @@
   }
 
   .btn-primary {
-    @apply btn bg-primary hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/30;
+    @apply btn bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30;
   }
 
   .btn-secondary {
-    @apply btn bg-secondary hover:bg-pink-400 text-white shadow-lg shadow-pink-500/30;
+    @apply btn bg-pink-600 hover:bg-pink-700 text-white shadow-lg shadow-pink-500/30;
   }
 
   .btn-ghost {

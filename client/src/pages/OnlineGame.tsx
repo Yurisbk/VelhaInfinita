@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import PlayerSetup, { PlayerConfig } from '../components/PlayerSetup';
-import OnlineMatch, { ErrorBanner } from '../components/OnlineMatch';
+import OnlineMatch, { ConnectionNotice, ErrorBanner } from '../components/OnlineMatch';
 import { useMatchSocket } from '../hooks/useMatchSocket';
 
 export default function OnlineGame() {
@@ -32,19 +32,20 @@ export default function OnlineGame() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-      <motion.h1
+      <m.h1
         className="text-2xl font-black text-center"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
         🌐 Online com Amigo
-      </motion.h1>
+      </m.h1>
 
+      <ConnectionNotice message={match.connectionNotice} />
       <ErrorBanner message={match.error} />
 
       {/* No AnimatePresence here: phase changes must render immediately, even in a background tab */}
         {!playerConfig && (
-          <motion.div key="setup" className="w-full flex justify-center" exit={{ opacity: 0 }}>
+          <m.div key="setup" className="w-full flex justify-center" exit={{ opacity: 0 }}>
             <PlayerSetup
               mode="online"
               submitLabel="Continuar"
@@ -52,11 +53,11 @@ export default function OnlineGame() {
               onConfirm={setPlayerConfig}
               onBack={() => navigate('/')}
             />
-          </motion.div>
+          </m.div>
         )}
 
         {playerConfig && phase === 'idle' && (
-          <motion.div
+          <m.div
             key="lobby"
             className="card w-full max-w-sm flex flex-col gap-4"
             initial={{ opacity: 0, scale: 0.95 }}
@@ -70,7 +71,7 @@ export default function OnlineGame() {
               Criar sala
             </button>
 
-            <div className="flex items-center gap-3 text-white/30 text-xs">
+            <div className="flex items-center gap-3 text-white/60 text-xs">
               <span className="flex-1 h-px bg-white/10" /> ou <span className="flex-1 h-px bg-white/10" />
             </div>
 
@@ -95,11 +96,11 @@ export default function OnlineGame() {
             <button onClick={() => setPlayerConfig(null)} className="btn-ghost w-full text-sm">
               ← Voltar
             </button>
-          </motion.div>
+          </m.div>
         )}
 
         {phase === 'waiting' && (
-          <motion.div
+          <m.div
             key="waiting"
             className="card w-full max-w-sm text-center space-y-4"
             initial={{ opacity: 0 }}
@@ -108,17 +109,17 @@ export default function OnlineGame() {
           >
             <p className="text-white/60 animate-pulse">Aguardando oponente…</p>
             <div className="bg-primary/20 rounded-2xl py-6 px-4">
-              <p className="text-xs text-white/40 mb-2">Código da sala</p>
+              <p className="text-xs text-white/60 mb-2">Código da sala</p>
               <p className="text-5xl font-black tracking-widest text-indigo-300 select-all">{match.roomCode}</p>
             </div>
             <button onClick={handleCopy} className="btn-primary w-full text-sm">
               {copied ? 'Copiado!' : 'Copiar código'}
             </button>
-            <p className="text-sm text-white/40">Compartilhe o código com seu amigo</p>
+            <p className="text-sm text-white/60">Compartilhe o código com seu amigo</p>
             <button onClick={match.leave} className="btn-ghost w-full text-sm">
               Cancelar
             </button>
-          </motion.div>
+          </m.div>
         )}
 
         {(phase === 'playing' || phase === 'ended') && (

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import PlayerSetup, { PlayerConfig } from '../components/PlayerSetup';
-import OnlineMatch, { ErrorBanner, SearchingCard } from '../components/OnlineMatch';
+import OnlineMatch, { ConnectionNotice, ErrorBanner, SearchingCard } from '../components/OnlineMatch';
 import { useMatchSocket } from '../hooks/useMatchSocket';
 
 export default function QuickMatch() {
@@ -18,19 +18,20 @@ export default function QuickMatch() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-      <motion.h1
+      <m.h1
         className="text-2xl font-black text-center"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
         ⚡ Partida Rápida
-      </motion.h1>
+      </m.h1>
 
+      <ConnectionNotice message={match.connectionNotice} />
       <ErrorBanner message={match.error} />
 
       {/* No AnimatePresence here: phase changes must render immediately, even in a background tab */}
         {phase === 'idle' && (
-          <motion.div
+          <m.div
             key="setup"
             className="w-full flex flex-col items-center gap-4"
             initial={{ opacity: 0, scale: 0.95 }}
@@ -44,10 +45,10 @@ export default function QuickMatch() {
               onConfirm={handleSearch}
               onBack={() => navigate('/')}
             />
-            <p className="text-white/30 text-xs text-center max-w-xs">
+            <p className="text-white/60 text-xs text-center max-w-xs">
               Você será pareado com alguém que também está procurando.
             </p>
-          </motion.div>
+          </m.div>
         )}
 
         {phase === 'searching' && (

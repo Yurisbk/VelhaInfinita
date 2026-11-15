@@ -16,7 +16,6 @@ export interface IGameRecord extends Document {
   difficulty?: Difficulty;
   /** CPU mode only: whether the human beat the CPU */
   humanWon?: boolean;
-  players?: string[];
   createdAt: Date;
 }
 
@@ -29,9 +28,11 @@ const gameRecordSchema = new Schema<IGameRecord>(
     abandoned: { type: Boolean, default: false },
     difficulty: { type: String, enum: DIFFICULTIES },
     humanWon: { type: Boolean },
-    players: { type: [String] },
   },
   { timestamps: true },
 );
+
+// Admin: recent games and time-window counts.
+gameRecordSchema.index({ createdAt: -1 });
 
 export const GameRecord = mongoose.model<IGameRecord>('GameRecord', gameRecordSchema);

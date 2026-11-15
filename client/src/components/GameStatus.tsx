@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { GameState } from '../utils/gameLogic';
 
 interface GameStatusProps {
@@ -25,7 +25,7 @@ export default function GameStatus({
       {/* Entry animation only: the text must never wait on an exit animation,
           otherwise fast moves (or a background tab, where animation frames are
           paused) can leave a stale message on screen. */}
-      <motion.p
+      <m.p
         key={message}
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
@@ -35,7 +35,7 @@ export default function GameStatus({
         }`}
       >
         {message}
-      </motion.p>
+      </m.p>
 
       {/* Fixed-height line so the board does not jump when the warning appears */}
       <p className="min-h-[1.25rem] text-sm text-orange-400">

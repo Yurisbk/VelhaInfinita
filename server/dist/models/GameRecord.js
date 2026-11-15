@@ -45,7 +45,8 @@ const gameRecordSchema = new mongoose_1.Schema({
     abandoned: { type: Boolean, default: false },
     difficulty: { type: String, enum: exports.DIFFICULTIES },
     humanWon: { type: Boolean },
-    players: { type: [String] },
 }, { timestamps: true });
+// Admin: recent games and time-window counts.
+gameRecordSchema.index({ createdAt: -1 });
 exports.GameRecord = mongoose_1.default.model('GameRecord', gameRecordSchema);
 //# sourceMappingURL=GameRecord.js.map

@@ -9,9 +9,6 @@ export default {
         dark: '#0f172a',
         card: '#1e293b',
       },
-      fontFamily: {
-        game: ['"Press Start 2P"', 'monospace'],
-      },
     },
   },
   plugins: [],

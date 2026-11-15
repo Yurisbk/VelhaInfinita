@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import Board from '../components/Board';
 import GameStatus from '../components/GameStatus';
 import PlayerSetup, { PlayerConfig } from '../components/PlayerSetup';
@@ -55,13 +55,13 @@ export default function CPUGame() {
   if (!config) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-        <motion.h1
+        <m.h1
           className="text-2xl font-black text-center"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
         >
           🤖 vs CPU
-        </motion.h1>
+        </m.h1>
         <PlayerSetup mode="cpu" submitLabel="Continuar" onConfirm={handleConfig} onBack={() => navigate('/')} />
       </div>
     );
@@ -70,14 +70,14 @@ export default function CPUGame() {
   if (!difficulty) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-        <motion.h1
+        <m.h1
           className="text-2xl font-black text-center"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
         >
           🤖 vs CPU
-        </motion.h1>
-        <motion.div
+        </m.h1>
+        <m.div
           className="card w-full max-w-sm text-center space-y-5"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
@@ -99,7 +99,7 @@ export default function CPUGame() {
           <button onClick={() => setConfig(null)} className="btn-ghost w-full text-sm">
             ← Voltar
           </button>
-        </motion.div>
+        </m.div>
       </div>
     );
   }
@@ -112,7 +112,7 @@ export default function CPUGame() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-      <motion.div
+      <m.div
         className="flex items-center gap-3"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -121,9 +121,9 @@ export default function CPUGame() {
         <span className="text-sm text-white/60 bg-white/10 px-3 py-1 rounded-full">
           {diffLabel}
         </span>
-      </motion.div>
+      </m.div>
 
-      <motion.div
+      <m.div
         className="card w-full max-w-sm space-y-5"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -151,7 +151,7 @@ export default function CPUGame() {
             Menu
           </Link>
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

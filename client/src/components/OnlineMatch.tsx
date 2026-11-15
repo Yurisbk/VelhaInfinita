@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import Board from './Board';
 import GameStatus from './GameStatus';
 import { MatchSocket } from '../hooks/useMatchSocket';
@@ -7,7 +7,7 @@ export function ErrorBanner({ message }: { message: string }) {
   return (
     <AnimatePresence>
       {message && (
-        <motion.div
+        <m.div
           role="alert"
           className="w-full max-w-sm bg-red-500/20 border border-red-500/50 rounded-xl px-4 py-3 text-red-300 text-sm text-center"
           initial={{ opacity: 0, y: -8 }}
@@ -15,9 +15,18 @@ export function ErrorBanner({ message }: { message: string }) {
           exit={{ opacity: 0 }}
         >
           {message}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** Connection state of the online screens; the live region stays mounted so screen readers hear changes. */
+export function ConnectionNotice({ message }: { message: string }) {
+  return (
+    <p role="status" className="text-white/60 text-sm text-center min-h-5">
+      {message}
+    </p>
   );
 }
 
@@ -30,7 +39,7 @@ interface SearchingCardProps {
 
 export function SearchingCard({ title, queuePosition, onCancel, spinnerClass = 'border-primary' }: SearchingCardProps) {
   return (
-    <motion.div
+    <m.div
       key="searching"
       className="card w-full max-w-sm text-center space-y-6"
       initial={{ opacity: 0, scale: 0.95 }}
@@ -39,20 +48,20 @@ export function SearchingCard({ title, queuePosition, onCancel, spinnerClass = '
     >
       <div className="space-y-2">
         <div className="flex justify-center pb-2">
-          <motion.div
+          <m.div
             className={`w-16 h-16 rounded-full border-4 border-t-transparent ${spinnerClass}`}
             animate={{ rotate: 360 }}
             transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
           />
         </div>
         <p className="text-lg font-bold">{title}</p>
-        <p className="text-white/40 text-sm">Posição na fila: #{queuePosition}</p>
-        <p className="text-white/30 text-xs">A busca expira em 60 segundos</p>
+        <p className="text-white/60 text-sm">Posição na fila: #{queuePosition}</p>
+        <p className="text-white/60 text-xs">A busca expira em 60 segundos</p>
       </div>
       <button onClick={onCancel} className="btn-ghost w-full text-sm">
         Cancelar
       </button>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -83,7 +92,7 @@ export default function OnlineMatch({
     opponentLeft === 'left' ? 'O oponente saiu da sala.' : '';
 
   return (
-    <motion.div
+    <m.div
       key="game"
       className="card w-full max-w-sm space-y-5"
       initial={{ opacity: 0, scale: 0.95 }}
@@ -106,7 +115,7 @@ export default function OnlineMatch({
 
       <AnimatePresence>
         {ended && (
-          <motion.div
+          <m.div
             className="flex flex-col gap-3 text-center"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -138,15 +147,15 @@ export default function OnlineMatch({
               </>
             )}
             {!opponentLeft && (
-              <p className="text-white/30 text-xs">Na revanche os símbolos se invertem.</p>
+              <p className="text-white/60 text-xs">Na revanche os símbolos se invertem.</p>
             )}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       <button onClick={onExit ?? match.leave} className="btn-ghost w-full text-sm">
         {ended ? '← Voltar' : 'Desistir da partida'}
       </button>
-    </motion.div>
+    </m.div>
   );
 }

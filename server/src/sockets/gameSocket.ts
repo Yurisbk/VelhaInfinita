@@ -3,6 +3,7 @@ import { GameState, createInitialState, applyMove } from '../utils/gameLogic';
 import { GameRecord } from '../models/GameRecord';
 import { Player } from '../models/Player';
 import { calcElo } from '../utils/elo';
+import { sanitizeName } from '../utils/sanitizeName';
 import {
   gamesStartedTotal,
   gamesWonTotal,
@@ -55,13 +56,19 @@ const queues: Record<QueueName, QueueEntry[]> = { quickmatch: [], ranked: [] };
 
 export const QUEUE_TIMEOUT_MS = 60_000;
 const REMATCH_TIMEOUT_MS = 30_000;
-const PLAYER_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
+export const PLAYER_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 
 /** Per-socket queue timeout handles so the matching side can cancel them */
 const queueTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
-function cleanName(name: unknown, fallback: string): string {
-  return (typeof name === 'string' ? name.trim().slice(0, 20) : '') || fallback;
+/** ELO writes still running, by playerId, so a data deletion can wait for them. */
+const pendingElo = new Map<string, Promise<void>>();
+
+let ioRef: Server | undefined;
+
+// Clients may send anything (null, a number...); destructuring null would throw outside any try and kill the process.
+function asObject(payload: unknown): Record<string, unknown> {
+  return payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
 }
 
 function cleanSymbol(symbol: unknown): 'X' | 'O' {
@@ -162,14 +169,16 @@ function recordFinishedGame(io: Server, room: Room, winner: 'X' | 'O', abandoned
     moves: room.moves,
     durationSeconds,
     abandoned,
-    players: room.players.map((p) => p.name),
   }).catch(console.error);
 
   if (mode === 'ranked') {
-    updateRankedElo(io, room, winner).catch((err) => {
+    const ids = room.players.flatMap((p) => (p.playerId ? [p.playerId] : []));
+    const update = updateRankedElo(io, room, winner).catch((err) => {
       eloUpdatesTotal.inc({ status: 'failed' });
       console.error(err);
     });
+    for (const id of ids) pendingElo.set(id, update);
+    void update.then(() => { for (const id of ids) if (pendingElo.get(id) === update) pendingElo.delete(id); });
   }
 }
 
@@ -203,25 +212,29 @@ function handleLeaveRoom(io: Server, socket: Socket, code: string): void {
 async function updateRankedElo(io: Server, room: Room, winnerSymbol: 'X' | 'O'): Promise<void> {
   const winnerPlayer = room.players.find((p) => p.symbol === winnerSymbol);
   const loserPlayer  = room.players.find((p) => p.symbol !== winnerSymbol);
-  if (!winnerPlayer?.playerId || !loserPlayer?.playerId) {
+  // Copied now: forgetPlayerInMatches may clear room.players[].playerId mid-update, and a filter
+  // { playerId: undefined } would match any player.
+  const winnerId = winnerPlayer?.playerId;
+  const loserId = loserPlayer?.playerId;
+  if (!winnerPlayer || !loserPlayer || !winnerId || !loserId) {
     eloUpdatesTotal.inc({ status: 'skipped' });
     return;
   }
 
   // Players are created on their first ranked result (and their name refreshed).
-  const ensure = (p: RoomPlayer) =>
+  const ensure = (playerId: string, name: string) =>
     Player.findOneAndUpdate(
-      { playerId: p.playerId },
-      { $set: { name: p.name } },
+      { playerId },
+      { $set: { name } },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
-  const [winnerDoc, loserDoc] = await Promise.all([ensure(winnerPlayer), ensure(loserPlayer)]);
+  const [winnerDoc, loserDoc] = await Promise.all([ensure(winnerId, winnerPlayer.name), ensure(loserId, loserPlayer.name)]);
 
   const { winner: newWinnerElo, loser: newLoserElo } = calcElo(winnerDoc.elo, loserDoc.elo);
 
   await Promise.all([
-    Player.updateOne({ playerId: winnerPlayer.playerId }, { $set: { elo: newWinnerElo }, $inc: { rankedWins: 1 } }),
-    Player.updateOne({ playerId: loserPlayer.playerId },  { $set: { elo: newLoserElo },  $inc: { rankedLosses: 1 } }),
+    Player.updateOne({ playerId: winnerId }, { $set: { elo: newWinnerElo }, $inc: { rankedWins: 1 } }),
+    Player.updateOne({ playerId: loserId },  { $set: { elo: newLoserElo },  $inc: { rankedLosses: 1 } }),
   ]);
   eloUpdatesTotal.inc({ status: 'applied' });
 
@@ -284,22 +297,64 @@ function joinQueue(socket: Socket, io: Server, queueName: QueueName, entry: Queu
   queueTimeouts.set(socket.id, timeout);
 }
 
-export function registerGameSocket(io: Server): void {
-  io.on('connection', (socket: Socket) => {
+const RATE_WINDOW_MS = 5_000;
+const RATE_MAX_EVENTS = 20;
+const RATE_MAX_STRIKES = 3;
 
-    socket.on('create_room', ({ name, symbol }: { name?: string; symbol?: 'X' | 'O' } = {}) => {
+/** Per-socket event limit: over the limit the event is dropped and the client warned; persistent abuse disconnects. */
+function limitEvents(socket: Socket): void {
+  let windowStart = Date.now();
+  let count = 0;
+  // shortcut: strikes never decay during a connection; add decay if legit players ever get disconnected.
+  let strikes = 0;
+  socket.use((_packet, next) => {
+    const now = Date.now();
+    if (now - windowStart >= RATE_WINDOW_MS) { windowStart = now; count = 0; }
+    if (++count <= RATE_MAX_EVENTS) { next(); return; }
+    if (count > RATE_MAX_EVENTS + 1) return; // already warned in this window
+    socket.emit('error', 'Muitas ações. Aguarde um instante.');
+    if (++strikes >= RATE_MAX_STRIKES) socket.disconnect(true);
+  });
+}
+
+/**
+ * Data deletion (C5): takes `playerId` out of the queues (the socket is told with `queue_left`) and out of
+ * running rooms, so their ranked result is skipped for both players and never upserts the Player again.
+ * Resolves after any ELO write already in flight for that id, so the caller's delete lands last.
+ */
+export async function forgetPlayerInMatches(playerId: string): Promise<void> {
+  for (const queue of Object.values(queues)) {
+    for (const entry of queue.filter((e) => e.playerId === playerId)) {
+      removeFromQueues(entry.socketId);
+      ioRef?.to(entry.socketId).emit('queue_left');
+    }
+  }
+  for (const room of rooms.values()) {
+    for (const p of room.players) if (p.playerId === playerId) delete p.playerId;
+  }
+  await pendingElo.get(playerId);
+}
+
+export function registerGameSocket(io: Server): void {
+  ioRef = io;
+  io.on('connection', (socket: Socket) => {
+    limitEvents(socket);
+
+    socket.on('create_room', (payload: unknown) => {
+      const { name, symbol } = asObject(payload);
       if (socketRoomMap.has(socket.id) || isQueued(socket.id)) {
         socket.emit('error', 'Você já está em uma partida.');
         return;
       }
       const code = generateRoomCode();
-      createRoom(code, [{ socketId: socket.id, symbol: cleanSymbol(symbol), name: cleanName(name, 'Jogador 1') }], 'online');
+      createRoom(code, [{ socketId: socket.id, symbol: cleanSymbol(symbol), name: sanitizeName(name, 'Jogador 1') }], 'online');
       socket.join(code);
       socketRoomMap.set(socket.id, code);
       socket.emit('room_created', code);
     });
 
-    socket.on('join_room', ({ code, name }: { code?: string; name?: string } = {}) => {
+    socket.on('join_room', (payload: unknown) => {
+      const { code, name } = asObject(payload);
       const upperCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
       const room = rooms.get(upperCode);
       if (!room || room.mode !== 'online') { socket.emit('error', 'Sala não encontrada.'); return; }
@@ -311,7 +366,7 @@ export function registerGameSocket(io: Server): void {
       }
 
       const joinerSymbol = room.players[0].symbol === 'X' ? 'O' : 'X';
-      room.players.push({ socketId: socket.id, symbol: joinerSymbol, name: cleanName(name, 'Jogador 2') });
+      room.players.push({ socketId: socket.id, symbol: joinerSymbol, name: sanitizeName(name, 'Jogador 2') });
       room.startedAt = Date.now();
       socket.join(upperCode);
       socketRoomMap.set(socket.id, upperCode);
@@ -386,23 +441,25 @@ export function registerGameSocket(io: Server): void {
       emitGameStart(io, room);
     });
 
-    socket.on('join_queue', ({ name, symbol }: { name?: string; symbol?: 'X' | 'O' } = {}) => {
+    socket.on('join_queue', (payload: unknown) => {
+      const { name, symbol } = asObject(payload);
       joinQueue(socket, io, 'quickmatch', {
         socketId: socket.id,
-        name: cleanName(name, 'Jogador'),
+        name: sanitizeName(name, 'Jogador'),
         preferredSymbol: cleanSymbol(symbol),
         joinedAt: Date.now(),
       });
     });
 
-    socket.on('join_ranked_queue', ({ name, symbol, playerId }: { name?: string; symbol?: 'X' | 'O'; playerId?: string } = {}) => {
+    socket.on('join_ranked_queue', (payload: unknown) => {
+      const { name, symbol, playerId } = asObject(payload);
       if (typeof playerId !== 'string' || !PLAYER_ID_RE.test(playerId)) {
         socket.emit('error', 'Identificador de jogador inválido. Recarregue a página.');
         return;
       }
       joinQueue(socket, io, 'ranked', {
         socketId: socket.id,
-        name: cleanName(name, 'Jogador'),
+        name: sanitizeName(name, 'Jogador'),
         preferredSymbol: cleanSymbol(symbol),
         playerId,
         joinedAt: Date.now(),

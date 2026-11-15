@@ -1,0 +1,17 @@
+# Máquina local e segredos de assinatura (nunca commitar)
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# Build
+build/
+.gradle/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+.idea/
+*.iml

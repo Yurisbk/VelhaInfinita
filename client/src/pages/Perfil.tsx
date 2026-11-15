@@ -1,11 +1,13 @@
 import { useState, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { m, AnimatePresence } from 'framer-motion';
 import { usePlayer } from '../context/PlayerContext';
+import DeleteMyData from '../components/DeleteMyData';
 
 export default function Perfil() {
   const { playerName, hasConsented, setPlayerName, giveConsent } = usePlayer();
   const navigate = useNavigate();
+  const from = (useLocation().state as { from?: unknown } | null)?.from;
   const [nameInput, setNameInput] = useState(playerName);
   const [showLGPD, setShowLGPD] = useState(!hasConsented);
   const [saved, setSaved] = useState(false);
@@ -16,7 +18,8 @@ export default function Perfil() {
     if (!trimmed) return;
     giveConsent(trimmed);
     setShowLGPD(false);
-    navigate('/');
+    // Back to the online page that sent the player here; only internal paths ("//host" and "/\host" are external).
+    navigate(typeof from === 'string' && /^\/(?![/\\])/.test(from) ? from : '/');
   }
 
   function handleSave(e: FormEvent) {
@@ -32,7 +35,7 @@ export default function Perfil() {
     <div className="flex-1 flex items-center justify-center px-4 py-12">
       <AnimatePresence mode="wait">
         {showLGPD ? (
-          <motion.div
+          <m.div
             key="lgpd"
             className="card w-full max-w-lg space-y-6"
             initial={{ opacity: 0, y: 30 }}
@@ -47,8 +50,9 @@ export default function Perfil() {
 
             <form onSubmit={handleConsent} className="space-y-4">
               <div>
-                <label className="block text-sm text-white/60 mb-1">Seu apelido</label>
+                <label htmlFor="apelido" className="block text-sm text-white/60 mb-1">Seu apelido</label>
                 <input
+                  id="apelido"
                   type="text"
                   className="input"
                   value={nameInput}
@@ -62,19 +66,22 @@ export default function Perfil() {
 
               <div className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3 text-sm text-white/70">
                 <p className="font-semibold text-white/90 flex items-center gap-2">
-                  <span>🔒</span> Aviso de Privacidade (LGPD)
-                </p>
-                <p>
-                  Ao jogar, coletamos os seguintes dados:
+                  <span aria-hidden="true">🔒</span> Aviso de privacidade (LGPD)
                 </p>
                 <ul className="list-disc list-inside space-y-1 text-white/60">
-                  <li><strong className="text-white/80">Apelido:</strong> salvo em cookie no seu navegador por 1 ano para personalizar a experiência.</li>
-                  <li><strong className="text-white/80">Endereço IP:</strong> registrado para fins de estatísticas anônimas de acesso e localização geográfica aproximada.</li>
-                  <li><strong className="text-white/80">Cookies de sessão:</strong> utilizados exclusivamente para manter suas preferências locais.</li>
+                  <li><strong className="text-white/80">Cookies deste navegador (1 ano):</strong> criados quando você aceita: um identificador aleatório, seu apelido e o registro deste aceite.</li>
+                  <li><strong className="text-white/80">Servidor do jogo, depois do aceite:</strong> recebe o apelido quando você joga online e guarda identificador, apelido, ELO e vitórias/derrotas se você jogar a ranqueada. As partidas online são registradas sem nome.</li>
+                  <li><strong className="text-white/80">Mesmo sem o aceite:</strong> o servidor estima país, região e cidade pelo IP para estatística de acesso e guarda só o IP anonimizado, em memória; o IP completo não é guardado. O IP também é usado por cerca de 1 minuto contra abuso, e os resultados de partidas locais e contra a CPU vão sem nome, só para estatística.</li>
                 </ul>
                 <p className="text-white/50 text-xs">
-                  Os dados são utilizados apenas para melhorar a experiência do jogo. Não compartilhamos informações pessoais com terceiros.
-                  Base legal: consentimento (Art. 7º, I, LGPD). Você pode limpar os cookies a qualquer momento pelo seu navegador.
+                  O site não tem anúncios nem cookies de terceiros, e seus dados não são compartilhados com terceiros:
+                  só os provedores que hospedam o site e o servidor os processam.
+                  Bases legais (LGPD): consentimento (Art. 7º, I) para apelido, identificador, partidas online e ranking;
+                  legítimo interesse (Art. 7º, IX) para estatística de acesso, segurança e funcionamento do servidor.
+                </p>
+                <p className="text-xs flex flex-wrap gap-x-4 gap-y-1">
+                  <Link to="/privacidade" className="text-indigo-300 underline underline-offset-2 hover:text-white">Política de privacidade</Link>
+                  <Link to="/excluir-dados" className="text-indigo-300 underline underline-offset-2 hover:text-white">Excluir meus dados</Link>
                 </p>
               </div>
 
@@ -86,9 +93,9 @@ export default function Perfil() {
                 Aceitar e Jogar
               </button>
             </form>
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="perfil"
             className="card w-full max-w-md space-y-6"
             initial={{ opacity: 0, y: 30 }}
@@ -99,8 +106,9 @@ export default function Perfil() {
 
             <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <label className="block text-sm text-white/60 mb-1">Seu apelido</label>
+                <label htmlFor="apelido" className="block text-sm text-white/60 mb-1">Seu apelido</label>
                 <input
+                  id="apelido"
                   type="text"
                   className="input"
                   value={nameInput}
@@ -113,14 +121,14 @@ export default function Perfil() {
 
               <AnimatePresence>
                 {saved && (
-                  <motion.p
+                  <m.p
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     className="text-green-400 text-sm text-center"
                   >
                     Salvo com sucesso!
-                  </motion.p>
+                  </m.p>
                 )}
               </AnimatePresence>
 
@@ -133,11 +141,16 @@ export default function Perfil() {
               </button>
             </form>
 
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 text-xs text-white/50 space-y-2">
-              <p className="font-semibold text-white/70">Seus dados armazenados</p>
-              <p>Apelido e preferências são salvos em cookies no seu navegador (1 ano). Para remover, limpe os cookies do site.</p>
-            </div>
-          </motion.div>
+            <section aria-labelledby="seus-dados" className="bg-white/5 border border-white/10 rounded-2xl p-4 text-xs text-white/50 space-y-3">
+              <h2 id="seus-dados" className="font-semibold text-white/70">Seus dados</h2>
+              <p>
+                Seu identificador aleatório, o apelido e o aceite ficam em cookies deste navegador (1 ano). Se você jogou a
+                ranqueada, o servidor guarda apelido, ELO e vitórias/derrotas.{' '}
+                <Link to="/privacidade" className="text-indigo-300 underline underline-offset-2 hover:text-white">Política de privacidade</Link>
+              </p>
+              <DeleteMyData />
+            </section>
+          </m.div>
         )}
       </AnimatePresence>
     </div>
