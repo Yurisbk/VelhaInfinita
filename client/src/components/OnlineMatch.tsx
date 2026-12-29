@@ -2,6 +2,7 @@ import { m, AnimatePresence } from 'framer-motion';
 import Board from './Board';
 import GameStatus from './GameStatus';
 import { MatchSocket } from '../hooks/useMatchSocket';
+import { useI18n } from '../i18n/I18nContext';
 
 export function ErrorBanner({ message }: { message: string }) {
   return (
@@ -9,7 +10,7 @@ export function ErrorBanner({ message }: { message: string }) {
       {message && (
         <m.div
           role="alert"
-          className="w-full max-w-sm bg-red-500/20 border border-red-500/50 rounded-xl px-4 py-3 text-red-300 text-sm text-center"
+          className="w-full max-w-sm bg-red-500/20 border border-red-500/50 rounded-xl px-4 py-3 text-danger text-sm text-center"
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
@@ -24,7 +25,7 @@ export function ErrorBanner({ message }: { message: string }) {
 /** Connection state of the online screens; the live region stays mounted so screen readers hear changes. */
 export function ConnectionNotice({ message }: { message: string }) {
   return (
-    <p role="status" className="text-white/60 text-sm text-center min-h-5">
+    <p role="status" className="text-fg/60 text-sm text-center min-h-5">
       {message}
     </p>
   );
@@ -38,6 +39,7 @@ interface SearchingCardProps {
 }
 
 export function SearchingCard({ title, queuePosition, onCancel, spinnerClass = 'border-primary' }: SearchingCardProps) {
+  const { t } = useI18n();
   return (
     <m.div
       key="searching"
@@ -55,11 +57,11 @@ export function SearchingCard({ title, queuePosition, onCancel, spinnerClass = '
           />
         </div>
         <p className="text-lg font-bold">{title}</p>
-        <p className="text-white/60 text-sm">Posição na fila: #{queuePosition}</p>
-        <p className="text-white/60 text-xs">A busca expira em 60 segundos</p>
+        <p className="text-fg/60 text-sm">{t.match.queuePosition(queuePosition)}</p>
+        <p className="text-fg/60 text-xs">{t.match.expires}</p>
       </div>
       <button onClick={onCancel} className="btn-ghost w-full text-sm">
-        Cancelar
+        {t.common.cancel}
       </button>
     </m.div>
   );
@@ -77,19 +79,20 @@ interface OnlineMatchProps {
 export default function OnlineMatch({
   match,
   myName,
-  accentClass = 'bg-primary/30 text-indigo-300',
+  accentClass = 'bg-primary/30 text-accent',
   onExit,
 }: OnlineMatchProps) {
+  const { t } = useI18n();
   const { phase, mySymbol, opponentName, gameState, isMyTurn, rematchState, opponentLeft, eloChange } = match;
-  const opponent = opponentName || 'Oponente';
+  const opponent = opponentName || t.common.opponent;
   const labels = {
     X: mySymbol === 'X' ? `${myName} (X)` : `${opponent} (X)`,
     O: mySymbol === 'O' ? `${myName} (O)` : `${opponent} (O)`,
   };
   const ended = phase === 'ended';
   const leftMsg =
-    opponentLeft === 'abandoned' ? '🏆 O oponente abandonou — vitória sua!' :
-    opponentLeft === 'left' ? 'O oponente saiu da sala.' : '';
+    opponentLeft === 'abandoned' ? t.match.abandoned :
+    opponentLeft === 'left' ? t.match.left : '';
 
   return (
     <m.div
@@ -101,12 +104,12 @@ export default function OnlineMatch({
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span
           className={`font-semibold px-3 py-1 rounded-full transition-colors truncate max-w-full ${
-            isMyTurn ? accentClass : 'bg-white/10 text-white/50'
+            isMyTurn ? accentClass : 'bg-fg/10 text-fg/60'
           }`}
         >
-          Você é {mySymbol}{isMyTurn ? ' — sua vez!' : ''}
+          {t.match.youAre(mySymbol ?? '')}{isMyTurn ? t.match.yourTurn : ''}
         </span>
-        <span className="text-white/50 truncate max-w-full">vs {opponent}</span>
+        <span className="text-fg/60 truncate max-w-full">{t.common.vs} {opponent}</span>
       </div>
 
       <GameStatus state={gameState} playerLabel={labels} />
@@ -120,41 +123,41 @@ export default function OnlineMatch({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            {leftMsg && <p className="text-white/70 text-sm">{leftMsg}</p>}
+            {leftMsg && <p className="text-fg/70 text-sm">{leftMsg}</p>}
 
             {eloChange && (
-              <p className={`text-lg font-bold ${eloChange.delta >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+              <p className={`text-lg font-bold ${eloChange.delta >= 0 ? 'text-win' : 'text-loss'}`}>
                 ELO: {eloChange.newElo} ({eloChange.delta >= 0 ? '+' : ''}{eloChange.delta})
               </p>
             )}
 
             {!opponentLeft && rematchState === 'idle' && (
               <button onClick={match.requestRematch} className="btn-primary w-full">
-                Revanche
+                {t.match.rematch}
               </button>
             )}
             {!opponentLeft && rematchState === 'waiting' && (
-              <p className="text-white/50 text-sm animate-pulse py-3">
-                Aguardando oponente aceitar a revanche…
+              <p className="text-fg/60 text-sm animate-pulse py-3">
+                {t.match.waitingRematch}
               </p>
             )}
             {!opponentLeft && rematchState === 'opponent_wants' && (
               <>
-                <p className="text-yellow-400 text-sm font-semibold">Oponente quer revanche!</p>
+                <p className="text-gold text-sm font-semibold">{t.match.opponentWantsRematch}</p>
                 <button onClick={match.requestRematch} className="btn-primary w-full">
-                  Aceitar revanche
+                  {t.match.acceptRematch}
                 </button>
               </>
             )}
             {!opponentLeft && (
-              <p className="text-white/60 text-xs">Na revanche os símbolos se invertem.</p>
+              <p className="text-fg/60 text-xs">{t.match.rematchSwap}</p>
             )}
           </m.div>
         )}
       </AnimatePresence>
 
       <button onClick={onExit ?? match.leave} className="btn-ghost w-full text-sm">
-        {ended ? '← Voltar' : 'Desistir da partida'}
+        {ended ? t.common.back : t.match.giveUp}
       </button>
     </m.div>
   );

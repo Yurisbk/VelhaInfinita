@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import vercel from './vercel.json';
 
 // Production URL used by canonical, Open Graph, robots.txt and sitemap.xml. Change it here for a custom domain.
-const SITE_URL = 'https://velha-infinita.vercel.app';
+const SITE_URL = 'https://www.velhainfinita.com.br';
 const SITEMAP_PATHS = ['/', '/local', '/online', '/cpu', '/privacidade', '/excluir-dados'];
 
 /** %SITE_URL% in index.html, robots.txt and sitemap.xml generated from SITE_URL, and a build warning for the legal env. */

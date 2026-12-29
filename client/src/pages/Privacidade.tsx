@@ -1,9 +1,16 @@
 import { Link } from 'react-router-dom';
 import { CONTROLLER_NAME, PENDING, POLICY_VERSION } from '../legal/config';
 import { Code, ContactEmail, LegalPage, List, Section, linkClass } from '../legal/LegalPage';
+import { PrivacyEn } from '../legal/PrivacyEn';
+import { useI18n } from '../i18n/I18nContext';
 
-// Content mirrors mobile/PUBLICACAO.md (sections 4, 6 and 7): change both together.
 export default function Privacidade() {
+  return useI18n().lang === 'en' ? <PrivacyEn /> : <PrivacidadePt />;
+}
+
+// Content mirrors mobile/PUBLICACAO.md (sections 4, 6 and 7) and the English version in legal/PrivacyEn.tsx:
+// change them together.
+function PrivacidadePt() {
   return (
     <LegalPage title="Política de privacidade" subtitle={`Versão de ${POLICY_VERSION}`}>
       <p className="mt-6">
@@ -12,7 +19,7 @@ export default function Privacidade() {
       </p>
 
       <div className="card mt-8 text-sm leading-6 space-y-2">
-        <p className="font-bold text-white">Em resumo</p>
+        <p className="font-bold text-fg">Em resumo</p>
         <List>
           <li>
             Não há cadastro: você escolhe um apelido e, ao aceitar o aviso de privacidade, recebe um identificador
@@ -37,7 +44,7 @@ export default function Privacidade() {
 
       <Section id="controlador" title="Quem é o responsável">
         <p>
-          Controlador dos dados: <strong className={CONTROLLER_NAME === PENDING ? 'text-amber-300' : 'text-white'}>{CONTROLLER_NAME}</strong>.
+          Controlador dos dados: <strong className={CONTROLLER_NAME === PENDING ? 'text-warn' : 'text-fg'}>{CONTROLLER_NAME}</strong>.
           Contato para assuntos de privacidade: <ContactEmail />.
         </p>
       </Section>
@@ -58,6 +65,11 @@ export default function Privacidade() {
           administrador no <Code>sessionStorage</Code> do navegador, que é apagado quando a aba é fechada.
         </p>
         <p>
+          O idioma e o tema que você escolher ficam no <Code>localStorage</Code> deste navegador (<Code>ttt_lang</Code> e{' '}
+          <Code>ttt_theme</Code>). Essas preferências são guardadas mesmo antes do aceite, não saem do navegador e não
+          são ligadas a você.
+        </p>
+        <p>
           Quando termina uma partida local ou contra a CPU, o site envia ao servidor só o resultado (modo, vencedor,
           jogadas, duração, dificuldade e, contra a CPU, com qual símbolo você jogou, para saber se você venceu), sem nome e sem identificador, para estatística. Isso acontece mesmo sem o
           aceite, porque o resultado não é ligado a você.
@@ -68,7 +80,7 @@ export default function Privacidade() {
         <List>
           <li>O apelido e o identificador aleatório ficam no aparelho e no backup do Android.</li>
           <li>
-            O app mostra anúncios do Google AdMob e <strong className="text-white">sempre pede anúncios não
+            O app mostra anúncios do Google AdMob e <strong className="text-fg">sempre pede anúncios não
             personalizados</strong>. Isso vale mesmo que o formulário de consentimento do Google, exibido na União
             Europeia, no Reino Unido e na Suíça, mencione personalização: o app não usa anúncios personalizados para
             ninguém.
@@ -127,13 +139,13 @@ export default function Privacidade() {
         <p>Cada uso dos dados tem uma base legal da LGPD:</p>
         <List>
           <li>
-            <strong className="text-white">Consentimento (Art. 7º, I)</strong>, dado ao aceitar o aviso de privacidade
+            <strong className="text-fg">Consentimento (Art. 7º, I)</strong>, dado ao aceitar o aviso de privacidade
             no site ou no app: apelido e identificador aleatório, partidas online, ranking com ELO, vitórias e derrotas
             e, no app, a exibição de anúncios. Você pode retirar o consentimento a qualquer momento excluindo seus dados
             (<Link to="/excluir-dados" className={linkClass}>veja como excluir</Link>).
           </li>
           <li>
-            <strong className="text-white">Legítimo interesse (Art. 7º, IX)</strong>: estatística de uso agregada
+            <strong className="text-fg">Legítimo interesse (Art. 7º, IX)</strong>: estatística de uso agregada
             (localização aproximada pelo IP anonimizado e resultado sem nome das partidas locais e contra a CPU),
             segurança e prevenção de abuso (limite de requisições pelo IP, só na memória) e funcionamento técnico do
             servidor (a chamada que o acorda). Esses usos acontecem mesmo antes do aceite, usam o mínimo de dados, não
@@ -154,7 +166,7 @@ export default function Privacidade() {
           <li>Google: anúncios (AdMob) e compras (Google Play) no app Android.</li>
           <li>
             Operadores que tratam dados em nosso nome: Vercel (hospedagem do site), Render (hospedagem do servidor do
-            jogo) e o provedor do banco de dados MongoDB (<strong className="text-amber-300">{PENDING}</strong>).
+            jogo) e o provedor do banco de dados MongoDB (<strong className="text-warn">{PENDING}</strong>).
           </li>
           <li>Outros jogadores veem seu apelido na partida e, se você jogar a ranqueada, no ranking público com o ELO.</li>
         </List>

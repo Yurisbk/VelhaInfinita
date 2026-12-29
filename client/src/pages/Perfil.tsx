@@ -3,9 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import { usePlayer } from '../context/PlayerContext';
 import DeleteMyData from '../components/DeleteMyData';
+import { useI18n } from '../i18n/I18nContext';
+
+const linkClass = 'text-accent underline underline-offset-2 hover:text-fg';
 
 export default function Perfil() {
   const { playerName, hasConsented, setPlayerName, giveConsent } = usePlayer();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: unknown } | null)?.from;
   const [nameInput, setNameInput] = useState(playerName);
@@ -44,44 +48,39 @@ export default function Perfil() {
           >
             <div className="text-center">
               <span className="text-4xl">♾️</span>
-              <h1 className="text-2xl font-black mt-2">Bem-vindo à Velha Infinita!</h1>
-              <p className="text-white/60 text-sm mt-1">Antes de jogar, escolha como quer ser chamado.</p>
+              <h1 className="text-2xl font-black mt-2">{t.profile.welcome}</h1>
+              <p className="text-fg/60 text-sm mt-1">{t.profile.chooseName}</p>
             </div>
 
             <form onSubmit={handleConsent} className="space-y-4">
               <div>
-                <label htmlFor="apelido" className="block text-sm text-white/60 mb-1">Seu apelido</label>
+                <label htmlFor="apelido" className="block text-sm text-fg/60 mb-1">{t.profile.nickname}</label>
                 <input
                   id="apelido"
                   type="text"
                   className="input"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="Como quer ser chamado?"
+                  placeholder={t.profile.nicknamePlaceholder}
                   maxLength={20}
                   autoFocus
                   required
                 />
               </div>
 
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3 text-sm text-white/70">
-                <p className="font-semibold text-white/90 flex items-center gap-2">
-                  <span aria-hidden="true">🔒</span> Aviso de privacidade (LGPD)
+              <div className="bg-fg/5 border border-fg/10 rounded-2xl p-4 space-y-3 text-sm text-fg/70">
+                <p className="font-semibold text-fg/90 flex items-center gap-2">
+                  <span aria-hidden="true">🔒</span> {t.profile.noticeTitle}
                 </p>
-                <ul className="list-disc list-inside space-y-1 text-white/60">
-                  <li><strong className="text-white/80">Cookies deste navegador (1 ano):</strong> criados quando você aceita: um identificador aleatório, seu apelido e o registro deste aceite.</li>
-                  <li><strong className="text-white/80">Servidor do jogo, depois do aceite:</strong> recebe o apelido quando você joga online e guarda identificador, apelido, ELO e vitórias/derrotas se você jogar a ranqueada. As partidas online são registradas sem nome.</li>
-                  <li><strong className="text-white/80">Mesmo sem o aceite:</strong> o servidor estima país, região e cidade pelo IP para estatística de acesso e guarda só o IP anonimizado, em memória; o IP completo não é guardado. O IP também é usado por cerca de 1 minuto contra abuso, e os resultados de partidas locais e contra a CPU vão sem nome, só para estatística.</li>
+                <ul className="list-disc list-inside space-y-1 text-fg/60">
+                  {t.profile.notice.map((item) => (
+                    <li key={item.label}><strong className="text-fg/80">{item.label}</strong> {item.text}</li>
+                  ))}
                 </ul>
-                <p className="text-white/50 text-xs">
-                  O site não tem anúncios nem cookies de terceiros, e seus dados não são compartilhados com terceiros:
-                  só os provedores que hospedam o site e o servidor os processam.
-                  Bases legais (LGPD): consentimento (Art. 7º, I) para apelido, identificador, partidas online e ranking;
-                  legítimo interesse (Art. 7º, IX) para estatística de acesso, segurança e funcionamento do servidor.
-                </p>
+                <p className="text-fg/60 text-xs">{t.profile.noticeFootnote}</p>
                 <p className="text-xs flex flex-wrap gap-x-4 gap-y-1">
-                  <Link to="/privacidade" className="text-indigo-300 underline underline-offset-2 hover:text-white">Política de privacidade</Link>
-                  <Link to="/excluir-dados" className="text-indigo-300 underline underline-offset-2 hover:text-white">Excluir meus dados</Link>
+                  <Link to="/privacidade" className={linkClass}>{t.footer.privacy}</Link>
+                  <Link to="/excluir-dados" className={linkClass}>{t.footer.deleteData}</Link>
                 </p>
               </div>
 
@@ -90,7 +89,7 @@ export default function Perfil() {
                 className="btn-primary w-full"
                 disabled={!nameInput.trim()}
               >
-                Aceitar e Jogar
+                {t.profile.accept}
               </button>
             </form>
           </m.div>
@@ -102,18 +101,18 @@ export default function Perfil() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
           >
-            <h1 className="text-2xl font-black text-center">Meu Perfil</h1>
+            <h1 className="text-2xl font-black text-center">{t.profile.title}</h1>
 
             <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <label htmlFor="apelido" className="block text-sm text-white/60 mb-1">Seu apelido</label>
+                <label htmlFor="apelido" className="block text-sm text-fg/60 mb-1">{t.profile.nickname}</label>
                 <input
                   id="apelido"
                   type="text"
                   className="input"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="Seu apelido"
+                  placeholder={t.profile.nickname}
                   maxLength={20}
                   required
                 />
@@ -125,9 +124,9 @@ export default function Perfil() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="text-green-400 text-sm text-center"
+                    className="text-win text-sm text-center"
                   >
-                    Salvo com sucesso!
+                    {t.profile.saved}
                   </m.p>
                 )}
               </AnimatePresence>
@@ -137,16 +136,15 @@ export default function Perfil() {
                 className="btn-primary w-full"
                 disabled={!nameInput.trim() || nameInput.trim() === playerName}
               >
-                Salvar
+                {t.profile.save}
               </button>
             </form>
 
-            <section aria-labelledby="seus-dados" className="bg-white/5 border border-white/10 rounded-2xl p-4 text-xs text-white/50 space-y-3">
-              <h2 id="seus-dados" className="font-semibold text-white/70">Seus dados</h2>
+            <section aria-labelledby="seus-dados" className="bg-fg/5 border border-fg/10 rounded-2xl p-4 text-xs text-fg/60 space-y-3">
+              <h2 id="seus-dados" className="font-semibold text-fg/70">{t.profile.yourData}</h2>
               <p>
-                Seu identificador aleatório, o apelido e o aceite ficam em cookies deste navegador (1 ano). Se você jogou a
-                ranqueada, o servidor guarda apelido, ELO e vitórias/derrotas.{' '}
-                <Link to="/privacidade" className="text-indigo-300 underline underline-offset-2 hover:text-white">Política de privacidade</Link>
+                {t.profile.yourDataText}{' '}
+                <Link to="/privacidade" className={linkClass}>{t.footer.privacy}</Link>
               </p>
               <DeleteMyData />
             </section>

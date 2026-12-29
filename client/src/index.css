@@ -3,8 +3,45 @@
 @tailwind utilities;
 
 @layer base {
+  /* Theme tokens (RGB triplets, see tailwind.config.js). Dark is the default; index.html sets data-theme before paint. */
+  :root {
+    --page: 15 23 42;
+    --card: 30 41 59;
+    --fg: 255 255 255;
+    --accent: 165 180 252;
+    --gold: 250 204 21;
+    --win: 74 222 128;
+    --loss: 248 113 113;
+    --danger: 252 165 165;
+    --warn: 251 146 60;
+    --piece-x: 103 232 249;
+    --piece-o: 249 168 212;
+    /* Neon glow of the board pieces (inner, outer halo) */
+    --glow-inner: 0.85;
+    --glow-outer: 0.4;
+    color-scheme: dark;
+  }
+
+  /* Darker accents keep small text at 4.5:1 or more on white. */
+  :root[data-theme='light'] {
+    --page: 241 245 249;
+    --card: 255 255 255;
+    --fg: 15 23 42;
+    --accent: 79 70 229;
+    --gold: 180 83 9;
+    --win: 21 128 61;
+    --loss: 185 28 28;
+    --danger: 185 28 28;
+    --warn: 194 65 12;
+    --piece-x: 14 116 144;
+    --piece-o: 219 39 119;
+    --glow-inner: 0.3;
+    --glow-outer: 0.15;
+    color-scheme: light;
+  }
+
   html {
-    @apply bg-dark text-white;
+    @apply bg-page text-fg;
   }
 
   body {
@@ -17,6 +54,7 @@
     @apply px-6 py-3 rounded-xl font-semibold transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
+  /* Colored buttons keep white text in both themes. */
   .btn-primary {
     @apply btn bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30;
   }
@@ -26,7 +64,7 @@
   }
 
   .btn-ghost {
-    @apply btn border border-white/20 hover:bg-white/10;
+    @apply btn border border-fg/20 hover:bg-fg/10;
   }
 
   .card {
@@ -34,7 +72,7 @@
   }
 
   .input {
-    @apply w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/40
+    @apply w-full bg-fg/10 border border-fg/20 rounded-xl px-4 py-3 text-fg placeholder-fg/40
            focus:outline-none focus:border-primary transition-colors;
   }
 
@@ -48,4 +86,4 @@
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { @apply bg-white/20 rounded-full; }
+::-webkit-scrollbar-thumb { @apply bg-fg/20 rounded-full; }

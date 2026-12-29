@@ -7,9 +7,11 @@ import Leaderboard from '../components/Leaderboard';
 import { useMatchSocket } from '../hooks/useMatchSocket';
 import { usePlayer } from '../context/PlayerContext';
 import { api, PlayerStats } from '../services/api';
+import { useI18n } from '../i18n/I18nContext';
 
 export default function RankedMatch() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const { playerId, playerName, hasConsented, mayHaveProfile, profileVersion } = usePlayer();
   const match = useMatchSocket();
   const [playerConfig, setPlayerConfig] = useState<PlayerConfig | null>(null);
@@ -43,7 +45,7 @@ export default function RankedMatch() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        🏆 Partida Ranqueada
+        {t.ranked.title}
       </m.h1>
 
       <ConnectionNotice message={match.connectionNotice} />
@@ -60,38 +62,38 @@ export default function RankedMatch() {
           >
             <div className="card w-full max-w-sm flex items-center justify-around text-center py-4">
               <div>
-                <p className="text-2xl font-black text-yellow-400 tabular-nums">{me?.elo ?? 1000}</p>
-                <p className="text-white/50 text-xs mt-1">Seu ELO</p>
+                <p className="text-2xl font-black text-gold tabular-nums">{me?.elo ?? 1000}</p>
+                <p className="text-fg/60 text-xs mt-1">{t.ranked.yourElo}</p>
               </div>
-              <div className="w-px h-8 bg-white/10" />
+              <div className="w-px h-8 bg-fg/10" />
               <div>
                 <p className="text-2xl font-black tabular-nums">{me?.rank ? `#${me.rank}` : '—'}</p>
-                <p className="text-white/50 text-xs mt-1">Posição</p>
+                <p className="text-fg/60 text-xs mt-1">{t.ranked.position}</p>
               </div>
-              <div className="w-px h-8 bg-white/10" />
+              <div className="w-px h-8 bg-fg/10" />
               <div>
                 <p className="text-2xl font-black tabular-nums">
-                  <span className="text-green-400">{me?.rankedWins ?? 0}</span>
-                  <span className="text-white/60 text-base"> / </span>
-                  <span className="text-red-400">{me?.rankedLosses ?? 0}</span>
+                  <span className="text-win">{me?.rankedWins ?? 0}</span>
+                  <span className="text-fg/60 text-base"> / </span>
+                  <span className="text-loss">{me?.rankedLosses ?? 0}</span>
                 </p>
-                <p className="text-white/50 text-xs mt-1">V / D</p>
+                <p className="text-fg/60 text-xs mt-1">{t.ranked.winLoss}</p>
               </div>
             </div>
 
             <PlayerSetup
               mode="online"
-              submitLabel="Procurar partida ranqueada"
-              symbolHint="Preferência — se os dois escolherem o mesmo, é sorteado"
+              submitLabel={t.ranked.search}
+              symbolHint={t.quick.symbolHint}
               onConfirm={handleSearch}
               onBack={() => navigate('/')}
             />
 
             <div className="card w-full max-w-sm space-y-3">
-              <p className="font-bold text-sm text-white/70">Top 10</p>
+              <p className="font-bold text-sm text-fg/70">{t.ranked.top10}</p>
               <Leaderboard players={leaderboard} highlightName={me ? me.name : playerName} />
-              <p className="text-white/60 text-xs text-center">
-                Vitória ganha e derrota perde ELO (K=32). Abandonar conta como derrota.
+              <p className="text-fg/60 text-xs text-center">
+                {t.ranked.rules}
               </p>
             </div>
           </m.div>
@@ -99,18 +101,18 @@ export default function RankedMatch() {
 
         {phase === 'searching' && (
           <SearchingCard
-            title="Procurando oponente ranqueado…"
+            title={t.ranked.searching}
             queuePosition={match.queuePosition}
             onCancel={match.cancelSearch}
-            spinnerClass="border-yellow-400"
+            spinnerClass="border-gold"
           />
         )}
 
         {(phase === 'playing' || phase === 'ended') && (
           <OnlineMatch
             match={match}
-            myName={playerConfig?.player1Name || 'Você'}
-            accentClass="bg-yellow-500/30 text-yellow-300"
+            myName={playerConfig?.player1Name || t.common.you}
+            accentClass="bg-yellow-500/30 text-gold"
           />
         )}
     </div>

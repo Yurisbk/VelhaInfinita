@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { LazyMotion, domAnimation } from 'framer-motion';
 import { PlayerProvider } from './context/PlayerContext';
+import { I18nProvider } from './i18n/I18nContext';
+import LanguageGate from './components/LanguageGate';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import RequireConsent from './components/RequireConsent';
@@ -40,29 +42,33 @@ export default function App() {
     <LazyMotion features={domAnimation} strict>
       <BrowserRouter>
         <CanonicalUrl />
-        <PlayerProvider>
-          <div className="min-h-screen bg-dark flex flex-col">
-            <Navbar />
-            <main className="flex-1 flex flex-col">
-              <Suspense fallback={null}>
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/perfil" element={<Perfil />} />
-                  <Route path="/login" element={<Perfil />} />
-                  <Route path="/local" element={<LocalGame />} />
-                  <Route path="/cpu" element={<CPUGame />} />
-                  <Route path="/online" element={<RequireConsent><OnlineGame /></RequireConsent>} />
-                  <Route path="/partida-rapida" element={<RequireConsent><QuickMatch /></RequireConsent>} />
-                  <Route path="/ranqueado" element={<RequireConsent><RankedMatch /></RequireConsent>} />
-                  <Route path="/admin" element={<AdminDashboard />} />
-                  <Route path="/privacidade" element={<Privacidade />} />
-                  <Route path="/excluir-dados" element={<ExcluirDados />} />
-                </Routes>
-              </Suspense>
-            </main>
-            <Footer />
-          </div>
-        </PlayerProvider>
+        <I18nProvider>
+          <PlayerProvider>
+            <LanguageGate>
+              <div className="min-h-screen bg-page flex flex-col">
+                <Navbar />
+                <main className="flex-1 flex flex-col">
+                  <Suspense fallback={null}>
+                    <Routes>
+                      <Route path="/" element={<Home />} />
+                      <Route path="/perfil" element={<Perfil />} />
+                      <Route path="/login" element={<Perfil />} />
+                      <Route path="/local" element={<LocalGame />} />
+                      <Route path="/cpu" element={<CPUGame />} />
+                      <Route path="/online" element={<RequireConsent><OnlineGame /></RequireConsent>} />
+                      <Route path="/partida-rapida" element={<RequireConsent><QuickMatch /></RequireConsent>} />
+                      <Route path="/ranqueado" element={<RequireConsent><RankedMatch /></RequireConsent>} />
+                      <Route path="/admin" element={<AdminDashboard />} />
+                      <Route path="/privacidade" element={<Privacidade />} />
+                      <Route path="/excluir-dados" element={<ExcluirDados />} />
+                    </Routes>
+                  </Suspense>
+                </main>
+                <Footer />
+              </div>
+            </LanguageGate>
+          </PlayerProvider>
+        </I18nProvider>
       </BrowserRouter>
     </LazyMotion>
   );

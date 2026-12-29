@@ -8,6 +8,7 @@ import {
   ReactNode,
 } from 'react';
 import { sanitizeName } from '../utils/sanitizeName';
+import { useI18n } from '../i18n/I18nContext';
 
 interface PlayerContextValue {
   playerId: string;
@@ -68,6 +69,8 @@ function uuidv4(): string {
 }
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
+  // Fallback for a nickname that sanitizes to nothing, in the visitor's language.
+  const defaultName = useI18n().t.common.player;
   // No cookie before consent (plan 2026-11-15-base-legal, C3): a new id lives only in memory until giveConsent.
   // A legacy ttt_player_id cookie is kept, so its ELO and data deletion still work.
   const [playerId, setPlayerId] = useState<string>(() => getCookie(COOKIE_PLAYER_ID) ?? uuidv4());
@@ -87,11 +90,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const setPlayerName = useCallback(
     (raw: string) => {
-      const name = sanitizeName(raw, 'Jogador');
+      const name = sanitizeName(raw, defaultName);
       setPlayerNameState(name);
       if (hasConsented) setCookie(COOKIE_PLAYER, name, COOKIE_MAX_AGE);
     },
-    [hasConsented],
+    [hasConsented, defaultName],
   );
 
   const [profileVersion, setProfileVersion] = useState(0);
@@ -120,7 +123,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [reloadFromCookies]);
 
   const giveConsent = useCallback((raw: string) => {
-    const name = sanitizeName(raw, 'Jogador');
+    const name = sanitizeName(raw, defaultName);
     // Another tab may have accepted first: keep its id, so one browser never splits into two players.
     const cookieId = getCookie(COOKIE_PLAYER_ID);
     const id = cookieId ?? playerId;
@@ -131,7 +134,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (cookieId) setMayHaveProfile(true);
     setHasConsented(true);
     setPlayerNameState(name);
-  }, [playerId]);
+  }, [playerId, defaultName]);
 
   const forgetPlayer = useCallback(() => {
     for (const name of [COOKIE_PLAYER_ID, COOKIE_PLAYER, COOKIE_CONSENT]) setCookie(name, '', 0);

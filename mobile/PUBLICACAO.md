@@ -10,8 +10,8 @@ contas, o preenchimento do Play Console e as dependências de servidor e web.
       vez** a migração `npm run migrate:remove-names` (`server/src/scripts/migrate-remove-names.ts`, com backup antes), que
       apaga os nomes dos `GameRecord` antigos. Sem a rota no ar, "Excluir meus dados" mostra erro, e o Play exige um caminho
       de exclusão. A seção 6 descreve o servidor **depois** desse deploy.
-- [ ] **Entrega 3 (web):** `https://velha-infinita.vercel.app/privacidade` e `https://velha-infinita.vercel.app/excluir-dados`
-      publicadas; `app-ads.txt` estático em `https://velha-infinita.vercel.app/app-ads.txt` (hoje a rota devolve o HTML do SPA).
+- [ ] **Entrega 3 (web):** `https://www.velhainfinita.com.br/privacidade` e `https://www.velhainfinita.com.br/excluir-dados`
+      publicadas; `app-ads.txt` estático em `https://www.velhainfinita.com.br/app-ads.txt` (hoje a rota devolve o HTML do SPA).
       `/privacidade` deve explicar que o app sempre solicita anúncios não personalizados, mesmo que o formulário de
       consentimento do Google (UE) mencione personalização.
 - [ ] Merge e deploy de `fix/telas-ranking-metricas` (o protocolo online do app é o dessa branch).
@@ -52,8 +52,8 @@ contas, o preenchimento do Play Console e as dependências de servidor e web.
       de teste do Google isso aconteceu a cada 45 a 70 s.
 11. **Privacidade e mensagens > GDPR:** crie a mensagem de consentimento (UE/Reino Unido/Suíça). O UMP do app só mostra o
     formulário onde a lei exige. Não é preciso criar mensagem para os estados dos EUA, a menos que o jurídico peça.
-12. **`app-ads.txt`:** depois da Entrega 3, confira no AdMob se `velha-infinita.vercel.app/app-ads.txt` foi verificado. Se o
-    AdMob não aceitar o domínio `vercel.app`, o plano B é um domínio próprio (o app não muda).
+12. **`app-ads.txt`:** depois da Entrega 3, confira no AdMob se `velhainfinita.com.br/app-ads.txt` foi verificado. O site do
+    desenvolvedor na ficha da loja deve ser `https://www.velhainfinita.com.br`, nunca o `vercel.app`.
 13. **IDs reais** só em `mobile/local.properties` (ou variáveis de ambiente), e só na hora de gerar o release. Nunca no debug.
 
 ## 2b. Gerar o release
@@ -93,8 +93,8 @@ contas, o preenchimento do Play Console e as dependências de servidor e web.
 - **Anúncios:** **Sim, o app contém anúncios** (AdMob; banner e intersticial, só não personalizados).
 - **Acesso ao app:** **todas as funções estão disponíveis sem credenciais**. Não há login. O onboarding pede só um apelido.
 - **Compras no app:** sim (`remove_ads`).
-- **URL da política de privacidade:** `https://velha-infinita.vercel.app/privacidade`.
-- **URL de exclusão de dados** (Data Safety > exclusão): `https://velha-infinita.vercel.app/excluir-dados`.
+- **URL da política de privacidade:** `https://www.velhainfinita.com.br/privacidade`.
+- **URL de exclusão de dados** (Data Safety > exclusão): `https://www.velhainfinita.com.br/excluir-dados`.
 - **Declaração de ID de publicidade:** responda **"Sim"**, com as finalidades **Publicidade**, **Análise** e **Prevenção de
   fraude/segurança**. O app suporta Android 8 em diante (minSdk 26). Remover a permissão `AD_ID` do manifest só faz o Google
   Play services zerar o ID nas versões recentes do Android; em aparelhos antigos, o SDK do AdMob pode ler o ID de publicidade.

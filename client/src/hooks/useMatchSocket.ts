@@ -3,6 +3,7 @@ import { io, Socket } from 'socket.io-client';
 import { GameState, createInitialState } from '../utils/gameLogic';
 import { serverOrigin } from '../services/api';
 import { usePlayer, readConsentedId } from '../context/PlayerContext';
+import { useI18n } from '../i18n/I18nContext';
 
 export type MatchPhase = 'idle' | 'searching' | 'waiting' | 'playing' | 'ended';
 export type RematchState = 'idle' | 'waiting' | 'opponent_wants';
@@ -28,6 +29,10 @@ export interface EloChange {
  */
 export function useMatchSocket() {
   const { confirmConsent, markProfile } = usePlayer();
+  const { t } = useI18n();
+  // The socket handlers are attached once; they read the current language through this ref.
+  const tRef = useRef(t);
+  tRef.current = t;
   const socketRef = useRef<Socket | null>(null);
   const phaseRef = useRef<MatchPhase>('idle');
   const rankedRef = useRef(false);
@@ -76,7 +81,7 @@ export function useMatchSocket() {
       // nothing to resume — go back to the start of the flow.
       if (phaseRef.current !== 'idle') {
         resetMatch();
-        setError('Conexão com o servidor perdida.');
+        setError(tRef.current.match.connectionLost);
       }
     });
 
@@ -86,7 +91,7 @@ export function useMatchSocket() {
     });
     s.on('queue_joined', ({ position }: { position: number }) => setQueuePosition(position));
     s.on('queue_timeout', () => {
-      setError('Tempo esgotado. Nenhum oponente encontrado.');
+      setError(tRef.current.match.queueTimeout);
       setPhase('idle');
     });
     s.on('queue_left', () => setPhase('idle'));
@@ -123,7 +128,7 @@ export function useMatchSocket() {
     s.on('rematch_expired', () => setRematchState('idle'));
 
     s.on('error', (msg: string) => {
-      setError(msg);
+      setError(tRef.current.match.serverErrors[msg] ?? msg);
       if (phaseRef.current === 'searching') setPhase('idle');
     });
 
@@ -225,7 +230,7 @@ export function useMatchSocket() {
     opponentLeft,
     eloChange,
     error,
-    connectionNotice: connected ? '' : waking ? 'O servidor está acordando, isso pode levar até 1 minuto' : 'Conectando…',
+    connectionNotice: connected ? '' : waking ? t.match.waking : t.match.connecting,
     isMyTurn,
     createRoom,
     joinRoom,

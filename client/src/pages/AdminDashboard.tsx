@@ -101,8 +101,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 className="text-sm font-bold text-white/50 uppercase tracking-widest">{title}</h2>
-        {hint && <p className="text-white/60 text-xs">{hint}</p>}
+        <h2 className="text-sm font-bold text-fg/60 uppercase tracking-widest">{title}</h2>
+        {hint && <p className="text-fg/60 text-xs">{hint}</p>}
       </div>
       {children}
     </section>
@@ -112,9 +112,9 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
     <div className="card flex flex-col gap-1 min-w-0">
-      <p className="text-white/50 text-xs uppercase tracking-wider truncate">{label}</p>
+      <p className="text-fg/60 text-xs uppercase tracking-wider truncate">{label}</p>
       <p className="text-3xl font-black tabular-nums truncate">{value}</p>
-      {sub && <p className="text-white/60 text-xs">{sub}</p>}
+      {sub && <p className="text-fg/60 text-xs">{sub}</p>}
     </div>
   );
 }
@@ -146,13 +146,13 @@ function BarChart({
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit);
   const max = Math.max(...entries.map(([, v]) => v), 1);
-  if (entries.length === 0) return <p className="text-white/60 text-sm">Nenhum dado ainda</p>;
+  if (entries.length === 0) return <p className="text-fg/60 text-sm">Nenhum dado ainda</p>;
   return (
     <div className="space-y-2">
       {entries.map(([key, value]) => (
         <div key={key} className="group flex items-center gap-3" title={`${labelFor(key)}: ${format(value)}`}>
-          <span className={`text-white/60 text-xs ${labelWidth} shrink-0 truncate`}>{labelFor(key)}</span>
-          <div className="flex-1 h-4 rounded bg-white/5 overflow-hidden">
+          <span className={`text-fg/60 text-xs ${labelWidth} shrink-0 truncate`}>{labelFor(key)}</span>
+          <div className="flex-1 h-4 rounded bg-fg/5 overflow-hidden">
             <motion.div
               className={`h-full rounded-r group-hover:brightness-125 ${typeof barClass === 'function' ? barClass(key) : barClass}`}
               initial={{ width: 0 }}
@@ -160,7 +160,7 @@ function BarChart({
               transition={{ duration: 0.6, ease: 'easeOut' }}
             />
           </div>
-          <span className="text-white font-semibold text-sm w-14 text-right tabular-nums shrink-0">{format(value)}</span>
+          <span className="text-fg font-semibold text-sm w-14 text-right tabular-nums shrink-0">{format(value)}</span>
         </div>
       ))}
     </div>
@@ -179,22 +179,22 @@ function Table({
   /** How many leading columns are text (left-aligned); the rest are numbers */
   leftCols?: number;
 }) {
-  if (rows.length === 0) return <p className="text-white/60 text-sm">{empty}</p>;
+  if (rows.length === 0) return <p className="text-fg/60 text-sm">{empty}</p>;
   return (
     <div className="overflow-x-auto -mx-2">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-white/60 text-xs border-b border-white/10">
+          <tr className="text-fg/60 text-xs border-b border-fg/10">
             {head.map((h, i) => (
               <th key={h} className={`pb-2 px-2 font-medium whitespace-nowrap ${i < leftCols ? 'text-left' : 'text-right'}`}>{h}</th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/5">
+        <tbody className="divide-y divide-fg/5">
           {rows.map((cells, r) => (
             <tr key={r}>
               {cells.map((c, i) => (
-                <td key={i} className={`py-2 px-2 whitespace-nowrap ${i < leftCols ? 'text-left' : 'text-right tabular-nums text-white/70'}`}>{c}</td>
+                <td key={i} className={`py-2 px-2 whitespace-nowrap ${i < leftCols ? 'text-left' : 'text-right tabular-nums text-fg/70'}`}>{c}</td>
               ))}
             </tr>
           ))}
@@ -287,10 +287,10 @@ export default function AdminDashboard() {
           animate={{ opacity: 1, y: 0 }}
         >
           <h1 className="text-xl font-black mb-1">🔒 Admin</h1>
-          <p className="text-white/50 text-sm mb-6">Acesso restrito ao painel de métricas</p>
+          <p className="text-fg/60 text-sm mb-6">Acesso restrito ao painel de métricas</p>
 
           {error && (
-            <div role="alert" className="bg-red-500/20 border border-red-500/40 rounded-xl px-4 py-2 mb-4 text-red-300 text-sm">
+            <div role="alert" className="bg-red-500/20 border border-red-500/40 rounded-xl px-4 py-2 mb-4 text-danger text-sm">
               {error}
             </div>
           )}
@@ -337,7 +337,7 @@ export default function AdminDashboard() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black">📊 Painel Admin</h1>
-          <p className="text-white/60 text-xs mt-1">
+          <p className="text-fg/60 text-xs mt-1">
             {lastRefresh
               ? `Atualizado às ${lastRefresh.toLocaleTimeString('pt-BR')} · atualiza a cada 15s`
               : 'Carregando…'}
@@ -355,12 +355,12 @@ export default function AdminDashboard() {
       </div>
 
       {error && (
-        <div role="alert" className="bg-red-500/20 border border-red-500/40 rounded-xl px-4 py-2 text-red-300 text-sm">
+        <div role="alert" className="bg-red-500/20 border border-red-500/40 rounded-xl px-4 py-2 text-danger text-sm">
           {error}
         </div>
       )}
 
-      {!data && loading && <p className="text-white/60 text-sm text-center py-12">Carregando métricas…</p>}
+      {!data && loading && <p className="text-fg/60 text-sm text-center py-12">Carregando métricas…</p>}
 
       {data && p && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-10">
@@ -389,24 +389,24 @@ export default function AdminDashboard() {
 
             <div className="grid md:grid-cols-2 gap-4 [&>*]:min-w-0">
               <div className="card space-y-3">
-                <p className="text-white/70 text-sm font-semibold">Iniciadas por modo</p>
+                <p className="text-fg/70 text-sm font-semibold">Iniciadas por modo</p>
                 <BarChart data={p.gamesStarted} labelFor={modeLabel} />
               </div>
               <div className="card space-y-3">
-                <p className="text-white/70 text-sm font-semibold">Quem vence: X (começa) vs O</p>
+                <p className="text-fg/70 text-sm font-semibold">Quem vence: X (começa) vs O</p>
                 <BarChart
                   data={p.gamesWonByWinner}
                   labelFor={(k) => `Vitórias de ${k}`}
-                  barClass={(k) => (k === 'X' ? 'bg-cyan-300' : 'bg-pink-300')}
+                  barClass={(k) => (k === 'X' ? 'bg-piece-x' : 'bg-piece-o')}
                   format={(v) => `${v} · ${pct(v, finishedTotal)}`}
                   labelWidth="w-24"
                 />
-                <p className="text-white/60 text-xs">Se X vence muito mais, quem começa tem vantagem.</p>
+                <p className="text-fg/60 text-xs">Se X vence muito mais, quem começa tem vantagem.</p>
               </div>
             </div>
 
             <div className="card">
-              <p className="text-white/70 text-sm font-semibold mb-3">Por modo</p>
+              <p className="text-fg/70 text-sm font-semibold mb-3">Por modo</p>
               <Table
                 head={['Modo', 'Finalizadas', 'Abandono', 'Duração média', 'Jogadas média', 'Revanches']}
                 rows={Object.keys({ ...p.gamesStarted, ...p.gamesWon })
@@ -440,7 +440,7 @@ export default function AdminDashboard() {
                   ];
                 })}
               />
-              <p className="text-white/60 text-xs mt-3">
+              <p className="text-fg/60 text-xs mt-3">
                 Muitos timeouts = pouca gente online ao mesmo tempo. Considere sugerir “vs CPU” enquanto o jogador espera.
               </p>
             </div>
@@ -459,9 +459,9 @@ export default function AdminDashboard() {
                 showZero
               />
               {cpuRows.length > 0 && cpuRows.every((r) => r.human === 0) && (
-                <p className="text-white/60 text-xs mt-3">Ninguém venceu a CPU ainda.</p>
+                <p className="text-fg/60 text-xs mt-3">Ninguém venceu a CPU ainda.</p>
               )}
-              <p className="text-white/60 text-xs mt-3">
+              <p className="text-fg/60 text-xs mt-3">
                 Ideal: a taxa cai a cada nível. Se “Fácil” fica abaixo de ~60%, a CPU está difícil demais para iniciantes.
               </p>
             </div>
@@ -481,14 +481,14 @@ export default function AdminDashboard() {
             </div>
             {m && (
               <div className="card">
-                <p className="text-white/70 text-sm font-semibold mb-3">Top 10</p>
+                <p className="text-fg/70 text-sm font-semibold mb-3">Top 10</p>
                 <Table
                   head={['#', 'Jogador', 'ELO', 'V', 'D', 'Aproveitamento']}
                   leftCols={2}
                   empty="Ninguém jogou ranqueada ainda."
                   rows={m.leaderboard.map((pl, i) => [
                     i + 1,
-                    <span key="n" className="font-semibold text-white">{pl.name}</span>,
+                    <span key="n" className="font-semibold text-fg">{pl.name}</span>,
                     pl.elo,
                     pl.rankedWins,
                     pl.rankedLosses,
@@ -504,14 +504,14 @@ export default function AdminDashboard() {
             <Section title="Histórico (MongoDB)" hint={`${m.totalGames} partidas salvas`}>
               <div className="grid md:grid-cols-2 gap-4 [&>*]:min-w-0">
                 <div className="card space-y-3">
-                  <p className="text-white/70 text-sm font-semibold">Partidas por dia (7 dias)</p>
+                  <p className="text-fg/70 text-sm font-semibold">Partidas por dia (7 dias)</p>
                   <BarChart
                     data={Object.fromEntries(m.gamesPerDay.map((d) => [d._id, d.count]))}
                     labelFor={(d) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}
                   />
                 </div>
                 <div className="card">
-                  <p className="text-white/70 text-sm font-semibold mb-3">Por modo (histórico)</p>
+                  <p className="text-fg/70 text-sm font-semibold mb-3">Por modo (histórico)</p>
                   <Table
                     head={['Modo', 'Partidas', 'Duração média', 'Abandono']}
                     rows={m.byMode.map((b) => [
@@ -525,14 +525,14 @@ export default function AdminDashboard() {
               </div>
 
               <div className="card">
-                <p className="text-white/70 text-sm font-semibold mb-3">Últimas 10 partidas</p>
+                <p className="text-fg/70 text-sm font-semibold mb-3">Últimas 10 partidas</p>
                 <Table
                   head={['Modo', 'Vencedor', 'Jogadas', 'Duração', 'Data']}
                   rows={m.recentGames.map((g) => [
                     <span key="m">
                       {modeLabel(g.mode)}
-                      {g.difficulty && <span className="text-white/60"> · {DIFF_LABEL[g.difficulty] ?? g.difficulty}</span>}
-                      {g.abandoned && <span className="text-orange-300"> · abandono</span>}
+                      {g.difficulty && <span className="text-fg/60"> · {DIFF_LABEL[g.difficulty] ?? g.difficulty}</span>}
+                      {g.abandoned && <span className="text-warn"> · abandono</span>}
                     </span>,
                     g.winner === 'none' ? '—' : g.winner,
                     g.moveCount,
@@ -543,7 +543,7 @@ export default function AdminDashboard() {
               </div>
             </Section>
           ) : (
-            <p className="card text-white/50 text-sm">MongoDB offline — histórico, ranking e partidas salvas indisponíveis.</p>
+            <p className="card text-fg/60 text-sm">MongoDB offline — histórico, ranking e partidas salvas indisponíveis.</p>
           )}
 
           {/* ── HTTP ──────────────────────────────────────────────── */}

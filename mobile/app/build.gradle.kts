@@ -55,7 +55,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "PRIVACY_URL", "\"https://velha-infinita.vercel.app/privacidade\"")
+        buildConfigField("String", "PRIVACY_URL", "\"https://www.velhainfinita.com.br/privacidade\"")
     }
 
     signingConfigs {

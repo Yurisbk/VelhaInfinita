@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { preview, PreviewServer } from 'vite';
@@ -13,11 +14,23 @@ const rule = (source: string) => rules.find((r) => r.source === source)!;
 const ADMIN = '/([aA][dD][mM][iI][nN]/*)';
 const ADMIN_PATHS = ['/admin', '/admin/', '/ADMIN', '/Admin/', '/admin//'];
 
-// Decision 8 of the plan (.claude/plans/2026-10-12-entrega-3-web.md) is the source of truth.
+// Decision 8 of the plan (.claude/plans/2026-10-12-entrega-3-web.md) is the source of truth, plus the hash of the
+// inline theme script in index.html (no flash of the wrong theme before the bundle loads).
+const THEME_SCRIPT_HASH = "'sha256-Ud5eUpxySiIDYJS3H6+KHYIYVpgVjEg35Ie8H9jwg1g='";
 const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
+  `default-src 'self'; script-src 'self' ${THEME_SCRIPT_HASH}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; ` +
   "connect-src 'self' https://velhainfinita.onrender.com wss://velhainfinita.onrender.com; frame-ancestors 'none'; " +
   "base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests";
+
+describe('index.html', () => {
+  it('o único script inline é o do tema, liberado na CSP pelo hash', () => {
+    const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    expect(inline).toHaveLength(1);
+    const hash = `'sha256-${createHash('sha256').update(inline[0], 'utf8').digest('base64')}'`;
+    expect(hash).toBe(THEME_SCRIPT_HASH);
+  });
+});
 
 describe('vercel.json', () => {
   it('tem os headers de segurança da decisão 8 em todas as rotas', () => {

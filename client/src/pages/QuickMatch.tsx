@@ -4,9 +4,11 @@ import { m } from 'framer-motion';
 import PlayerSetup, { PlayerConfig } from '../components/PlayerSetup';
 import OnlineMatch, { ConnectionNotice, ErrorBanner, SearchingCard } from '../components/OnlineMatch';
 import { useMatchSocket } from '../hooks/useMatchSocket';
+import { useI18n } from '../i18n/I18nContext';
 
 export default function QuickMatch() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const match = useMatchSocket();
   const [playerConfig, setPlayerConfig] = useState<PlayerConfig | null>(null);
   const { phase } = match;
@@ -23,7 +25,7 @@ export default function QuickMatch() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        ⚡ Partida Rápida
+        {t.quick.title}
       </m.h1>
 
       <ConnectionNotice message={match.connectionNotice} />
@@ -40,27 +42,27 @@ export default function QuickMatch() {
           >
             <PlayerSetup
               mode="online"
-              submitLabel="Procurar oponente"
-              symbolHint="Preferência — se os dois escolherem o mesmo, é sorteado"
+              submitLabel={t.quick.search}
+              symbolHint={t.quick.symbolHint}
               onConfirm={handleSearch}
               onBack={() => navigate('/')}
             />
-            <p className="text-white/60 text-xs text-center max-w-xs">
-              Você será pareado com alguém que também está procurando.
+            <p className="text-fg/60 text-xs text-center max-w-xs">
+              {t.quick.pairing}
             </p>
           </m.div>
         )}
 
         {phase === 'searching' && (
           <SearchingCard
-            title="Procurando oponente…"
+            title={t.quick.searching}
             queuePosition={match.queuePosition}
             onCancel={match.cancelSearch}
           />
         )}
 
         {(phase === 'playing' || phase === 'ended') && (
-          <OnlineMatch match={match} myName={playerConfig?.player1Name || 'Você'} />
+          <OnlineMatch match={match} myName={playerConfig?.player1Name || t.common.you} />
         )}
     </div>
   );

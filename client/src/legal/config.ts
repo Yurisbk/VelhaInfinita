@@ -3,4 +3,6 @@ export const PENDING = '[definir antes de publicar]';
 
 export const CONTROLLER_NAME: string = import.meta.env.VITE_CONTROLLER_NAME || PENDING;
 export const CONTACT_EMAIL: string = import.meta.env.VITE_CONTACT_EMAIL || PENDING;
-export const POLICY_VERSION = '15 de novembro de 2026';
+// Same date in both languages: change them together.
+export const POLICY_VERSION = '27 de dezembro de 2026';
+export const POLICY_VERSION_EN = 'December 27, 2026';

@@ -1,8 +1,15 @@
 import { Link } from 'react-router-dom';
 import DeleteMyData from '../components/DeleteMyData';
 import { Code, ContactEmail, LegalPage, List, Section, linkClass } from '../legal/LegalPage';
+import { DeleteDataEn } from '../legal/DeleteDataEn';
+import { useI18n } from '../i18n/I18nContext';
 
 export default function ExcluirDados() {
+  return useI18n().lang === 'en' ? <DeleteDataEn /> : <ExcluirDadosPt />;
+}
+
+// English version in legal/DeleteDataEn.tsx: change both together.
+function ExcluirDadosPt() {
   return (
     <LegalPage title="Excluir meus dados" subtitle="Velha Infinita: site e app Android">
       <p className="mt-6">
@@ -12,7 +19,7 @@ export default function ExcluirDados() {
 
       <Section id="no-app" title="No app Android">
         <p>
-          Abra <strong className="text-white">Perfil</strong> e toque em <strong className="text-white">“Excluir meus
+          Abra <strong className="text-fg">Perfil</strong> e toque em <strong className="text-fg">“Excluir meus
           dados”</strong>. O app apaga do servidor seu apelido, ELO e vitórias e derrotas e, em seguida, o apelido, o
           identificador e o consentimento guardados no aparelho.
         </p>

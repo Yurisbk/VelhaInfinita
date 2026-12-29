@@ -1,5 +1,6 @@
 import { m } from 'framer-motion';
 import { Cell as CellType } from '../utils/gameLogic';
+import { useI18n } from '../i18n/I18nContext';
 
 interface CellProps {
   value: CellType;
@@ -10,23 +11,27 @@ interface CellProps {
   disabled: boolean;
 }
 
+// Colors come from the theme tokens in index.css (--piece-x, --piece-o, --warn, --gold).
+const glow = (rgb: string) => `0 0 18px rgb(${rgb} / var(--glow-inner)), 0 0 40px rgb(${rgb} / var(--glow-outer))`;
+
 const PIECE = {
   X: {
-    text: '#67e8f9',
-    glow: '0 0 18px rgba(103, 232, 249, 0.85), 0 0 40px rgba(103, 232, 249, 0.4)',
-    border: 'rgba(103, 232, 249, 0.45)',
-    bg: 'rgba(103, 232, 249, 0.07)',
+    text: 'rgb(var(--piece-x))',
+    glow: glow('var(--piece-x)'),
+    border: 'rgb(var(--piece-x) / 0.45)',
+    bg: 'rgb(var(--piece-x) / 0.07)',
   },
   O: {
-    text: '#f9a8d4',
-    glow: '0 0 18px rgba(249, 168, 212, 0.85), 0 0 40px rgba(249, 168, 212, 0.4)',
-    border: 'rgba(249, 168, 212, 0.45)',
-    bg: 'rgba(249, 168, 212, 0.07)',
+    text: 'rgb(var(--piece-o))',
+    glow: glow('var(--piece-o)'),
+    border: 'rgb(var(--piece-o) / 0.45)',
+    bg: 'rgb(var(--piece-o) / 0.07)',
   },
 } as const;
 
+const FADING = 'rgb(var(--warn))';
 const FADING_GLOW =
-  '0 0 22px rgba(251, 146, 60, 0.9), 0 0 50px rgba(251, 146, 60, 0.5)';
+  '0 0 22px rgb(var(--warn) / var(--glow-inner)), 0 0 50px rgb(var(--warn) / var(--glow-outer))';
 
 export default function Cell({
   value,
@@ -36,41 +41,44 @@ export default function Cell({
   onClick,
   disabled,
 }: CellProps) {
+  const { t } = useI18n();
   const isEmpty = value === null;
   const cfg = value ? PIECE[value] : null;
+  const canPlay = isEmpty && !disabled;
 
   const cellBg = isWinning
-    ? 'rgba(250, 204, 21, 0.12)'
+    ? 'rgb(var(--gold) / 0.12)'
     : cfg
-      ? isFading ? 'rgba(251, 146, 60, 0.10)' : cfg.bg
+      ? isFading ? 'rgb(var(--warn) / 0.10)' : cfg.bg
       : 'transparent';
 
+  // Empty cells take the border from their classes (hover included); occupied ones from the piece.
   const cellBorder = isWinning
-    ? '#facc15'
+    ? 'rgb(var(--gold))'
     : isFading
-      ? '#fb923c'
-      : cfg
-        ? cfg.border
-        : 'rgba(255,255,255,0.10)';
+      ? FADING
+      : cfg?.border;
 
   return (
     <m.button
-      className="relative aspect-square flex items-center justify-center rounded-2xl cursor-pointer select-none transition-colors duration-200 border-2 focus:outline-none overflow-hidden"
+      className={`relative aspect-square flex items-center justify-center rounded-2xl cursor-pointer select-none transition-colors duration-200 border-2 focus:outline-none overflow-hidden ${
+        cellBorder ? '' : `border-fg/10 ${canPlay ? 'hover:border-fg/30' : ''}`
+      }`}
       style={{
         background: cellBg,
         borderColor: cellBorder,
         borderStyle: isFading && !isWinning ? 'dashed' : 'solid',
         boxShadow: isWinning
-          ? '0 0 20px rgba(250, 204, 21, 0.5)'
+          ? '0 0 20px rgb(var(--gold) / 0.5)'
           : isFading && value
             ? FADING_GLOW
             : 'none',
       }}
       onClick={() => onClick(index)}
       disabled={disabled || !isEmpty}
-      whileHover={isEmpty && !disabled ? { scale: 1.06, borderColor: 'rgba(255,255,255,0.3)' } : {}}
-      whileTap={isEmpty && !disabled ? { scale: 0.94 } : {}}
-      aria-label={value ? `Célula ${index + 1}: ${value}` : `Célula ${index + 1}: vazia`}
+      whileHover={canPlay ? { scale: 1.06 } : {}}
+      whileTap={canPlay ? { scale: 0.94 } : {}}
+      aria-label={t.board.cell(index + 1, value)}
     >
       {value && (
         <m.span
@@ -94,7 +102,7 @@ export default function Cell({
           className="font-black leading-none select-none"
           style={{
             fontSize: 'clamp(1.8rem, 8vw, 2.6rem)',
-            color: isFading ? '#fb923c' : cfg!.text,
+            color: isFading ? FADING : cfg!.text,
             textShadow: isFading ? FADING_GLOW : cfg!.glow,
             filter: isFading ? 'brightness(1.2)' : 'brightness(1)',
             transition: 'color 0.25s, text-shadow 0.25s',
@@ -107,11 +115,11 @@ export default function Cell({
       {isFading && value && (
         <m.span
           className="absolute text-[10px] font-bold tracking-wide"
-          style={{ color: '#fb923c', bottom: 4, right: 6, opacity: 0.85 }}
+          style={{ color: FADING, bottom: 4, right: 6, opacity: 0.85 }}
           animate={{ opacity: [0.6, 1, 0.6] }}
           transition={{ duration: 1, repeat: Infinity }}
         >
-          vai sumir
+          {t.board.fading}
         </m.span>
       )}
     </m.button>

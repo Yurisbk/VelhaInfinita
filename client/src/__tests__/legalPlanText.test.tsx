@@ -71,14 +71,18 @@ const PRIVACIDADE = [
 ];
 
 describe('textos legais iguais ao plano 2026-11-15-base-legal', () => {
+  // 2026-12-27: new version for the paragraph on the language and theme kept in localStorage (checked below).
   it('1.1 versão da política', () => {
-    expect(POLICY_VERSION).toBe('15 de novembro de 2026');
+    expect(POLICY_VERSION).toBe('27 de dezembro de 2026');
   });
 
   it('1.2 /privacidade tem cada trecho novo palavra por palavra', async () => {
     const text = await textAt('/privacidade', 'Política de privacidade');
     for (const sentence of PRIVACIDADE) expect(text, sentence).toContain(sentence);
-    expect(text).toContain('Versão de 15 de novembro de 2026');
+    expect(text).toContain('Versão de 27 de dezembro de 2026');
+    expect(text).toContain(
+      'O idioma e o tema que você escolher ficam no localStorage deste navegador (ttt_lang e ttt_theme). Essas preferências são guardadas mesmo antes do aceite, não saem do navegador e não são ligadas a você.',
+    );
   });
 
   it('1.2 /privacidade não mantém os textos antigos substituídos', async () => {

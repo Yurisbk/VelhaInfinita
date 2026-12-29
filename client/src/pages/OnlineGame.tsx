@@ -4,15 +4,17 @@ import { m } from 'framer-motion';
 import PlayerSetup, { PlayerConfig } from '../components/PlayerSetup';
 import OnlineMatch, { ConnectionNotice, ErrorBanner } from '../components/OnlineMatch';
 import { useMatchSocket } from '../hooks/useMatchSocket';
+import { useI18n } from '../i18n/I18nContext';
 
 export default function OnlineGame() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const match = useMatchSocket();
   const [playerConfig, setPlayerConfig] = useState<PlayerConfig | null>(null);
   const [inputCode, setInputCode] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const myName = playerConfig?.player1Name || 'Você';
+  const myName = playerConfig?.player1Name || t.common.you;
   const { phase } = match;
 
   function handleJoin() {
@@ -37,7 +39,7 @@ export default function OnlineGame() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        🌐 Online com Amigo
+        {t.online.title}
       </m.h1>
 
       <ConnectionNotice message={match.connectionNotice} />
@@ -48,8 +50,8 @@ export default function OnlineGame() {
           <m.div key="setup" className="w-full flex justify-center" exit={{ opacity: 0 }}>
             <PlayerSetup
               mode="online"
-              submitLabel="Continuar"
-              symbolHint="Vale para quem cria a sala — quem entra fica com o outro símbolo"
+              submitLabel={t.common.continue}
+              symbolHint={t.online.symbolHint}
               onConfirm={setPlayerConfig}
               onBack={() => navigate('/')}
             />
@@ -68,11 +70,11 @@ export default function OnlineGame() {
               onClick={() => match.createRoom(playerConfig.player1Name, playerConfig.mySymbol)}
               className="btn-primary w-full"
             >
-              Criar sala
+              {t.online.createRoom}
             </button>
 
-            <div className="flex items-center gap-3 text-white/60 text-xs">
-              <span className="flex-1 h-px bg-white/10" /> ou <span className="flex-1 h-px bg-white/10" />
+            <div className="flex items-center gap-3 text-fg/60 text-xs">
+              <span className="flex-1 h-px bg-fg/10" /> {t.common.or} <span className="flex-1 h-px bg-fg/10" />
             </div>
 
             <form
@@ -82,19 +84,19 @@ export default function OnlineGame() {
               <input
                 type="text"
                 className="input uppercase tracking-widest text-center font-bold"
-                placeholder="CÓDIGO DA SALA"
-                aria-label="Código da sala"
+                placeholder={t.online.codePlaceholder}
+                aria-label={t.online.roomCode}
                 maxLength={4}
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
               />
               <button type="submit" className="btn-secondary w-full" disabled={inputCode.length < 4}>
-                Entrar na sala
+                {t.online.joinRoom}
               </button>
             </form>
 
             <button onClick={() => setPlayerConfig(null)} className="btn-ghost w-full text-sm">
-              ← Voltar
+              {t.common.back}
             </button>
           </m.div>
         )}
@@ -107,17 +109,17 @@ export default function OnlineGame() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <p className="text-white/60 animate-pulse">Aguardando oponente…</p>
+            <p className="text-fg/60 animate-pulse">{t.online.waiting}</p>
             <div className="bg-primary/20 rounded-2xl py-6 px-4">
-              <p className="text-xs text-white/60 mb-2">Código da sala</p>
-              <p className="text-5xl font-black tracking-widest text-indigo-300 select-all">{match.roomCode}</p>
+              <p className="text-xs text-fg/60 mb-2">{t.online.roomCode}</p>
+              <p className="text-5xl font-black tracking-widest text-accent select-all">{match.roomCode}</p>
             </div>
             <button onClick={handleCopy} className="btn-primary w-full text-sm">
-              {copied ? 'Copiado!' : 'Copiar código'}
+              {copied ? t.online.copied : t.online.copy}
             </button>
-            <p className="text-sm text-white/60">Compartilhe o código com seu amigo</p>
+            <p className="text-sm text-fg/60">{t.online.share}</p>
             <button onClick={match.leave} className="btn-ghost w-full text-sm">
-              Cancelar
+              {t.common.cancel}
             </button>
           </m.div>
         )}
