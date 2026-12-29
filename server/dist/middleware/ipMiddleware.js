@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ipMiddleware = ipMiddleware;
 exports.getRecentAccesses = getRecentAccesses;
+exports.getAccessSummary = getAccessSummary;
 const geoip_lite_1 = __importDefault(require("geoip-lite"));
 const MAX_ENTRIES = 500;
 const accessLog = [];
@@ -23,7 +24,13 @@ function anonymizeIp(ip) {
         return `${parts[0]}.${parts[1]}.${parts[2]}.***`;
     return ip;
 }
+/** The admin panel polls every 15 s and a scraper hits /metrics: logging them would push visitors out of the log. */
+const NOT_LOGGED = /^\/(api\/admin|metrics)(\/|$)/;
 function ipMiddleware(req, res, next) {
+    if (NOT_LOGGED.test(req.path)) {
+        next();
+        return;
+    }
     const rawIp = extractIp(req);
     const geo = geoip_lite_1.default.lookup(rawIp);
     const timestamp = new Date().toISOString();
@@ -47,5 +54,23 @@ function ipMiddleware(req, res, next) {
 }
 function getRecentAccesses(limit = 100) {
     return accessLog.slice(-limit).reverse();
+}
+/** Totals over the same in-memory log (no extra data kept): accesses by country and the busiest places. */
+function getAccessSummary() {
+    const byCountry = {};
+    const places = new Map();
+    for (const e of accessLog) {
+        const country = e.country ?? '??';
+        byCountry[country] = (byCountry[country] ?? 0) + 1;
+        if (e.city) {
+            const place = [e.city, e.region, e.country].filter(Boolean).join(', ');
+            places.set(place, (places.get(place) ?? 0) + 1);
+        }
+    }
+    const topPlaces = [...places]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([place, count]) => ({ place, count }));
+    return { total: accessLog.length, oldest: accessLog[0]?.timestamp ?? null, byCountry, topPlaces };
 }
 //# sourceMappingURL=ipMiddleware.js.map

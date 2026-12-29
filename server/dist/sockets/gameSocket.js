@@ -9,6 +9,7 @@ const Player_1 = require("../models/Player");
 const elo_1 = require("../utils/elo");
 const sanitizeName_1 = require("../utils/sanitizeName");
 const metrics_1 = require("../utils/metrics");
+const dailyStats_1 = require("../utils/dailyStats");
 const rooms = new Map();
 /** Tracks which room a socket currently belongs to */
 const socketRoomMap = new Map();
@@ -33,6 +34,18 @@ function updateQueueGauges() {
         metrics_1.matchmakingQueueSize.set({ queue: q }, queues[q].length);
     }
 }
+function trackSearch(queue, outcome) {
+    metrics_1.matchmakingSearchesTotal.inc({ queue, outcome });
+    (0, dailyStats_1.countDaily)(`mm_${queue}_${outcome}`);
+}
+function trackRoom(event) {
+    metrics_1.onlineRoomsTotal.inc({ event });
+    (0, dailyStats_1.countDaily)(event === 'created' ? 'rooms_created' : event === 'joined' ? 'rooms_joined' : `room_join_${event}`);
+}
+function trackElo(status) {
+    metrics_1.eloUpdatesTotal.inc({ status });
+    (0, dailyStats_1.countDaily)(`elo_${status}`);
+}
 function cancelQueueTimeout(socketId) {
     const t = queueTimeouts.get(socketId);
     if (t) {
@@ -40,15 +53,15 @@ function cancelQueueTimeout(socketId) {
         queueTimeouts.delete(socketId);
     }
 }
-/** Removes the socket from every queue. Returns true if it was queued. */
+/** Removes the socket from every queue. Returns the queue it was in, or null. */
 function removeFromQueues(socketId) {
     cancelQueueTimeout(socketId);
-    let removed = false;
-    for (const queue of Object.values(queues)) {
-        const idx = queue.findIndex((e) => e.socketId === socketId);
+    let removed = null;
+    for (const name of Object.keys(queues)) {
+        const idx = queues[name].findIndex((e) => e.socketId === socketId);
         if (idx !== -1) {
-            queue.splice(idx, 1);
-            removed = true;
+            queues[name].splice(idx, 1);
+            removed = name;
         }
     }
     updateQueueGauges();
@@ -121,7 +134,7 @@ function recordFinishedGame(io, room, winner, abandoned) {
     if (mode === 'ranked') {
         const ids = room.players.flatMap((p) => (p.playerId ? [p.playerId] : []));
         const update = updateRankedElo(io, room, winner).catch((err) => {
-            metrics_1.eloUpdatesTotal.inc({ status: 'failed' });
+            trackElo('failed');
             console.error(err);
         });
         for (const id of ids)
@@ -162,7 +175,7 @@ async function updateRankedElo(io, room, winnerSymbol) {
     const winnerId = winnerPlayer?.playerId;
     const loserId = loserPlayer?.playerId;
     if (!winnerPlayer || !loserPlayer || !winnerId || !loserId) {
-        metrics_1.eloUpdatesTotal.inc({ status: 'skipped' });
+        trackElo('skipped');
         return;
     }
     // Players are created on their first ranked result (and their name refreshed).
@@ -173,7 +186,7 @@ async function updateRankedElo(io, room, winnerSymbol) {
         Player_1.Player.updateOne({ playerId: winnerId }, { $set: { elo: newWinnerElo }, $inc: { rankedWins: 1 } }),
         Player_1.Player.updateOne({ playerId: loserId }, { $set: { elo: newLoserElo }, $inc: { rankedLosses: 1 } }),
     ]);
-    metrics_1.eloUpdatesTotal.inc({ status: 'applied' });
+    trackElo('applied');
     io.to(winnerPlayer.socketId).emit('elo_update', { newElo: newWinnerElo, delta: newWinnerElo - winnerDoc.elo });
     io.to(loserPlayer.socketId).emit('elo_update', { newElo: newLoserElo, delta: newLoserElo - loserDoc.elo });
 }
@@ -205,7 +218,12 @@ function joinQueue(socket, io, queueName, entry) {
     if (idx !== -1) {
         const [opponent] = queue.splice(idx, 1);
         cancelQueueTimeout(opponent.socketId);
-        metrics_1.matchmakingWaitSeconds.observe({ queue: queueName }, (Date.now() - opponent.joinedAt) / 1000);
+        const waited = (Date.now() - opponent.joinedAt) / 1000;
+        metrics_1.matchmakingWaitSeconds.observe({ queue: queueName }, waited);
+        (0, dailyStats_1.countDaily)(`mm_${queueName}_wait_sum`, Math.round(waited * 10) / 10);
+        (0, dailyStats_1.countDaily)(`mm_${queueName}_wait_count`);
+        trackSearch(queueName, 'matched');
+        trackSearch(queueName, 'instant');
         updateQueueGauges();
         createMatchedRoom(io, opponent, entry, queueName);
         return;
@@ -216,7 +234,7 @@ function joinQueue(socket, io, queueName, entry) {
     const timeout = setTimeout(() => {
         queueTimeouts.delete(socket.id);
         if (removeFromQueues(socket.id)) {
-            metrics_1.matchmakingTimeoutsTotal.inc({ queue: queueName });
+            trackSearch(queueName, 'timeout');
             socket.emit('queue_timeout');
         }
     }, exports.QUEUE_TIMEOUT_MS);
@@ -256,7 +274,9 @@ function limitEvents(socket) {
 async function forgetPlayerInMatches(playerId) {
     for (const queue of Object.values(queues)) {
         for (const entry of queue.filter((e) => e.playerId === playerId)) {
-            removeFromQueues(entry.socketId);
+            const q = removeFromQueues(entry.socketId);
+            if (q)
+                trackSearch(q, 'cancelled');
             ioRef?.to(entry.socketId).emit('queue_left');
         }
     }
@@ -281,6 +301,7 @@ function registerGameSocket(io) {
             createRoom(code, [{ socketId: socket.id, symbol: cleanSymbol(symbol), name: (0, sanitizeName_1.sanitizeName)(name, 'Jogador 1') }], 'online');
             socket.join(code);
             socketRoomMap.set(socket.id, code);
+            trackRoom('created');
             socket.emit('room_created', code);
         });
         socket.on('join_room', (payload) => {
@@ -288,6 +309,7 @@ function registerGameSocket(io) {
             const upperCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
             const room = rooms.get(upperCode);
             if (!room || room.mode !== 'online') {
+                trackRoom('not_found');
                 socket.emit('error', 'Sala não encontrada.');
                 return;
             }
@@ -296,6 +318,7 @@ function registerGameSocket(io) {
                 return;
             }
             if (room.players.length >= 2) {
+                trackRoom('full');
                 socket.emit('error', 'Sala cheia.');
                 return;
             }
@@ -308,6 +331,7 @@ function registerGameSocket(io) {
             room.startedAt = Date.now();
             socket.join(upperCode);
             socketRoomMap.set(socket.id, upperCode);
+            trackRoom('joined');
             metrics_1.gamesStartedTotal.inc({ mode: 'online' });
             emitGameStart(io, room);
         });
@@ -371,6 +395,7 @@ function registerGameSocket(io) {
             room.startedAt = Date.now();
             room.rematchVotes = new Set();
             metrics_1.rematchesTotal.inc({ mode: room.mode });
+            (0, dailyStats_1.countDaily)(`rematches_${room.mode}`);
             metrics_1.gamesStartedTotal.inc({ mode: room.mode });
             emitGameStart(io, room);
         });
@@ -398,8 +423,11 @@ function registerGameSocket(io) {
             });
         });
         socket.on('leave_queue', () => {
-            if (removeFromQueues(socket.id))
-                socket.emit('queue_left');
+            const q = removeFromQueues(socket.id);
+            if (!q)
+                return;
+            trackSearch(q, 'cancelled');
+            socket.emit('queue_left');
         });
         socket.on('leave_room', () => {
             const currentRoom = socketRoomMap.get(socket.id);
@@ -407,7 +435,9 @@ function registerGameSocket(io) {
                 handleLeaveRoom(io, socket, currentRoom);
         });
         socket.on('disconnect', () => {
-            removeFromQueues(socket.id);
+            const q = removeFromQueues(socket.id);
+            if (q)
+                trackSearch(q, 'cancelled');
             const currentRoom = socketRoomMap.get(socket.id);
             if (currentRoom)
                 handleLeaveRoom(io, socket, currentRoom);

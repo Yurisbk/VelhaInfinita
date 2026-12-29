@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { httpRequestDuration, httpRequestsTotal } from '../utils/metrics';
+import { countDaily } from '../utils/dailyStats';
 
 export function metricsMiddleware(
   req: Request,
@@ -20,6 +21,8 @@ export function metricsMiddleware(
     };
     httpRequestDuration.observe(labels, durationSec);
     httpRequestsTotal.inc(labels);
+    if (res.statusCode >= 500) countDaily('http_5xx');
+    else if (res.statusCode === 429) countDaily('http_429');
   });
 
   next();

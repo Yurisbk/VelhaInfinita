@@ -18,6 +18,7 @@ const gameSocket_1 = require("./sockets/gameSocket");
 const metricsMiddleware_1 = require("./middleware/metricsMiddleware");
 const ipMiddleware_1 = require("./middleware/ipMiddleware");
 const metrics_1 = require("./utils/metrics");
+const dailyStats_1 = require("./utils/dailyStats");
 const safeEqual_1 = require("./utils/safeEqual");
 exports.app = (0, express_1.default)();
 exports.server = http_1.default.createServer(exports.app);
@@ -31,9 +32,17 @@ exports.io = new socket_io_1.Server(exports.server, {
     pingInterval: 10000,
     pingTimeout: 20000,
 });
+let connections = 0;
+let peakConnections = 0;
 exports.io.on('connection', (socket) => {
-    metrics_1.activeSocketConnections.inc();
-    socket.on('disconnect', () => metrics_1.activeSocketConnections.dec());
+    connections++;
+    peakConnections = Math.max(peakConnections, connections);
+    metrics_1.activeSocketConnections.set(connections);
+    metrics_1.socketConnectionsTotal.inc();
+    metrics_1.socketConnectionsPeak.set(peakConnections);
+    (0, dailyStats_1.countDaily)('socket_connections');
+    (0, dailyStats_1.noteDailyPeak)(connections);
+    socket.on('disconnect', () => metrics_1.activeSocketConnections.set(--connections));
 });
 (0, gameSocket_1.registerGameSocket)(exports.io);
 // ─── Rate Limiters ────────────────────────────────────────────────────────────

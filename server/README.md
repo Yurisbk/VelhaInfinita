@@ -33,6 +33,16 @@ Authorization: Bearer <METRICS_TOKEN>
 
 Token ausente ou errado → `401`. O painel `/admin` não depende de `/metrics` (lê as métricas em memória).
 
+### Painel `/admin` e contadores diários
+`GET /api/admin/dashboard?days=1|7|30|90` (padrão 7). Os dias seguem o horário de Brasília (`utils/day.ts`).
+- **Partidas e ranking** vêm do MongoDB (`GameRecord`, `Player`): por dia, por hora, por modo, X contra O (sem abandonos e
+  sem CPU), CPU por dificuldade e símbolo, distribuição de ELO e ranqueadas por jogador.
+- **Filas, salas, conexões, reinícios e erros HTTP** ficam na coleção `DailyStat`, um documento por dia com contadores
+  anônimos (sem id, IP ou localização). Eles são somados em memória e gravados com `$inc` a cada minuto, no `SIGTERM` e
+  antes de cada leitura do painel (`utils/dailyStats.ts`). Assim sobrevivem aos reinícios do Render.
+- **Agora, latência por rota e acessos por país** vêm da memória e zeram no reinício. O registro de acessos ignora
+  `/api/admin` e `/metrics`, para o painel não empurrar os visitantes para fora dos últimos 500.
+
 ## Exclusão de dados do jogador
 `DELETE /api/player/:playerId` apaga o documento `Player` (apelido, ELO, vitórias/derrotas). Responde `204` tanto se apagou quanto se o id não existia (não revela quais ids existem) e `400` se o id não casa com `^[A-Za-z0-9-]{8,64}$`. Partidas (`GameRecord`) não guardam `playerId` nem nomes.
 

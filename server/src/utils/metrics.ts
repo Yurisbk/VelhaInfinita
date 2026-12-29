@@ -84,10 +84,17 @@ export const matchmakingWaitSeconds = new client.Histogram({
   registers: [register],
 });
 
-export const matchmakingTimeoutsTotal = new client.Counter({
-  name: 'matchmaking_timeouts_total',
-  help: 'Queue searches that ended without an opponent',
-  labelNames: ['queue'],
+export const matchmakingSearchesTotal = new client.Counter({
+  name: 'matchmaking_searches_total',
+  help: 'Queue searches by outcome: instant (opponent already waiting), matched (after waiting), timeout, cancelled',
+  labelNames: ['queue', 'outcome'],
+  registers: [register],
+});
+
+export const onlineRoomsTotal = new client.Counter({
+  name: 'online_rooms_total',
+  help: 'Play-with-a-friend rooms: created, joined, and joins that failed (not_found, full)',
+  labelNames: ['event'],
   registers: [register],
 });
 
@@ -101,6 +108,18 @@ export const eloUpdatesTotal = new client.Counter({
 export const activeSocketConnections = new client.Gauge({
   name: 'socket_connections_active',
   help: 'Number of currently active socket connections',
+  registers: [register],
+});
+
+export const socketConnectionsTotal = new client.Counter({
+  name: 'socket_connections_total',
+  help: 'Socket connections opened',
+  registers: [register],
+});
+
+export const socketConnectionsPeak = new client.Gauge({
+  name: 'socket_connections_peak',
+  help: 'Most simultaneous socket connections since the server started',
   registers: [register],
 });
 

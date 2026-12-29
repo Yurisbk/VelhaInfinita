@@ -13,10 +13,12 @@ import {
   gameMoves,
   matchmakingQueueSize,
   matchmakingWaitSeconds,
-  matchmakingTimeoutsTotal,
+  matchmakingSearchesTotal,
+  onlineRoomsTotal,
   eloUpdatesTotal,
   activeGameRooms,
 } from '../utils/metrics';
+import { countDaily, SearchOutcome } from '../utils/dailyStats';
 
 type RoomMode = 'online' | 'quickmatch' | 'ranked';
 type QueueName = 'quickmatch' | 'ranked';
@@ -81,18 +83,33 @@ function updateQueueGauges(): void {
   }
 }
 
+function trackSearch(queue: QueueName, outcome: SearchOutcome): void {
+  matchmakingSearchesTotal.inc({ queue, outcome });
+  countDaily(`mm_${queue}_${outcome}`);
+}
+
+function trackRoom(event: 'created' | 'joined' | 'not_found' | 'full'): void {
+  onlineRoomsTotal.inc({ event });
+  countDaily(event === 'created' ? 'rooms_created' : event === 'joined' ? 'rooms_joined' : `room_join_${event}`);
+}
+
+function trackElo(status: 'applied' | 'failed' | 'skipped'): void {
+  eloUpdatesTotal.inc({ status });
+  countDaily(`elo_${status}`);
+}
+
 function cancelQueueTimeout(socketId: string): void {
   const t = queueTimeouts.get(socketId);
   if (t) { clearTimeout(t); queueTimeouts.delete(socketId); }
 }
 
-/** Removes the socket from every queue. Returns true if it was queued. */
-function removeFromQueues(socketId: string): boolean {
+/** Removes the socket from every queue. Returns the queue it was in, or null. */
+function removeFromQueues(socketId: string): QueueName | null {
   cancelQueueTimeout(socketId);
-  let removed = false;
-  for (const queue of Object.values(queues)) {
-    const idx = queue.findIndex((e) => e.socketId === socketId);
-    if (idx !== -1) { queue.splice(idx, 1); removed = true; }
+  let removed: QueueName | null = null;
+  for (const name of Object.keys(queues) as QueueName[]) {
+    const idx = queues[name].findIndex((e) => e.socketId === socketId);
+    if (idx !== -1) { queues[name].splice(idx, 1); removed = name; }
   }
   updateQueueGauges();
   return removed;
@@ -174,7 +191,7 @@ function recordFinishedGame(io: Server, room: Room, winner: 'X' | 'O', abandoned
   if (mode === 'ranked') {
     const ids = room.players.flatMap((p) => (p.playerId ? [p.playerId] : []));
     const update = updateRankedElo(io, room, winner).catch((err) => {
-      eloUpdatesTotal.inc({ status: 'failed' });
+      trackElo('failed');
       console.error(err);
     });
     for (const id of ids) pendingElo.set(id, update);
@@ -217,7 +234,7 @@ async function updateRankedElo(io: Server, room: Room, winnerSymbol: 'X' | 'O'):
   const winnerId = winnerPlayer?.playerId;
   const loserId = loserPlayer?.playerId;
   if (!winnerPlayer || !loserPlayer || !winnerId || !loserId) {
-    eloUpdatesTotal.inc({ status: 'skipped' });
+    trackElo('skipped');
     return;
   }
 
@@ -236,7 +253,7 @@ async function updateRankedElo(io: Server, room: Room, winnerSymbol: 'X' | 'O'):
     Player.updateOne({ playerId: winnerId }, { $set: { elo: newWinnerElo }, $inc: { rankedWins: 1 } }),
     Player.updateOne({ playerId: loserId },  { $set: { elo: newLoserElo },  $inc: { rankedLosses: 1 } }),
   ]);
-  eloUpdatesTotal.inc({ status: 'applied' });
+  trackElo('applied');
 
   io.to(winnerPlayer.socketId).emit('elo_update', { newElo: newWinnerElo, delta: newWinnerElo - winnerDoc.elo });
   io.to(loserPlayer.socketId).emit('elo_update',  { newElo: newLoserElo,  delta: newLoserElo  - loserDoc.elo });
@@ -277,7 +294,12 @@ function joinQueue(socket: Socket, io: Server, queueName: QueueName, entry: Queu
   if (idx !== -1) {
     const [opponent] = queue.splice(idx, 1);
     cancelQueueTimeout(opponent.socketId);
-    matchmakingWaitSeconds.observe({ queue: queueName }, (Date.now() - opponent.joinedAt) / 1000);
+    const waited = (Date.now() - opponent.joinedAt) / 1000;
+    matchmakingWaitSeconds.observe({ queue: queueName }, waited);
+    countDaily(`mm_${queueName}_wait_sum`, Math.round(waited * 10) / 10);
+    countDaily(`mm_${queueName}_wait_count`);
+    trackSearch(queueName, 'matched');
+    trackSearch(queueName, 'instant');
     updateQueueGauges();
     createMatchedRoom(io, opponent, entry, queueName);
     return;
@@ -290,7 +312,7 @@ function joinQueue(socket: Socket, io: Server, queueName: QueueName, entry: Queu
   const timeout = setTimeout(() => {
     queueTimeouts.delete(socket.id);
     if (removeFromQueues(socket.id)) {
-      matchmakingTimeoutsTotal.inc({ queue: queueName });
+      trackSearch(queueName, 'timeout');
       socket.emit('queue_timeout');
     }
   }, QUEUE_TIMEOUT_MS);
@@ -325,7 +347,8 @@ function limitEvents(socket: Socket): void {
 export async function forgetPlayerInMatches(playerId: string): Promise<void> {
   for (const queue of Object.values(queues)) {
     for (const entry of queue.filter((e) => e.playerId === playerId)) {
-      removeFromQueues(entry.socketId);
+      const q = removeFromQueues(entry.socketId);
+      if (q) trackSearch(q, 'cancelled');
       ioRef?.to(entry.socketId).emit('queue_left');
     }
   }
@@ -350,6 +373,7 @@ export function registerGameSocket(io: Server): void {
       createRoom(code, [{ socketId: socket.id, symbol: cleanSymbol(symbol), name: sanitizeName(name, 'Jogador 1') }], 'online');
       socket.join(code);
       socketRoomMap.set(socket.id, code);
+      trackRoom('created');
       socket.emit('room_created', code);
     });
 
@@ -357,9 +381,9 @@ export function registerGameSocket(io: Server): void {
       const { code, name } = asObject(payload);
       const upperCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
       const room = rooms.get(upperCode);
-      if (!room || room.mode !== 'online') { socket.emit('error', 'Sala não encontrada.'); return; }
+      if (!room || room.mode !== 'online') { trackRoom('not_found'); socket.emit('error', 'Sala não encontrada.'); return; }
       if (room.players.some((p) => p.socketId === socket.id)) { socket.emit('error', 'Você já está nesta sala.'); return; }
-      if (room.players.length >= 2) { socket.emit('error', 'Sala cheia.'); return; }
+      if (room.players.length >= 2) { trackRoom('full'); socket.emit('error', 'Sala cheia.'); return; }
       if (socketRoomMap.has(socket.id) || isQueued(socket.id)) {
         socket.emit('error', 'Você já está em uma partida.');
         return;
@@ -371,6 +395,7 @@ export function registerGameSocket(io: Server): void {
       socket.join(upperCode);
       socketRoomMap.set(socket.id, upperCode);
 
+      trackRoom('joined');
       gamesStartedTotal.inc({ mode: 'online' });
       emitGameStart(io, room);
     });
@@ -437,6 +462,7 @@ export function registerGameSocket(io: Server): void {
       room.rematchVotes = new Set();
 
       rematchesTotal.inc({ mode: room.mode });
+      countDaily(`rematches_${room.mode}`);
       gamesStartedTotal.inc({ mode: room.mode });
       emitGameStart(io, room);
     });
@@ -467,7 +493,10 @@ export function registerGameSocket(io: Server): void {
     });
 
     socket.on('leave_queue', () => {
-      if (removeFromQueues(socket.id)) socket.emit('queue_left');
+      const q = removeFromQueues(socket.id);
+      if (!q) return;
+      trackSearch(q, 'cancelled');
+      socket.emit('queue_left');
     });
 
     socket.on('leave_room', () => {
@@ -476,7 +505,8 @@ export function registerGameSocket(io: Server): void {
     });
 
     socket.on('disconnect', () => {
-      removeFromQueues(socket.id);
+      const q = removeFromQueues(socket.id);
+      if (q) trackSearch(q, 'cancelled');
       const currentRoom = socketRoomMap.get(socket.id);
       if (currentRoom) handleLeaveRoom(io, socket, currentRoom);
     });

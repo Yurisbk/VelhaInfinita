@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.activeGameRooms = exports.activeSocketConnections = exports.eloUpdatesTotal = exports.matchmakingTimeoutsTotal = exports.matchmakingWaitSeconds = exports.matchmakingQueueSize = exports.cpuGamesTotal = exports.gameMoves = exports.gameDurationSeconds = exports.rematchesTotal = exports.gamesAbandonedTotal = exports.gamesWonTotal = exports.gamesStartedTotal = exports.httpRequestsTotal = exports.httpRequestDuration = void 0;
+exports.register = exports.activeGameRooms = exports.socketConnectionsPeak = exports.socketConnectionsTotal = exports.activeSocketConnections = exports.eloUpdatesTotal = exports.onlineRoomsTotal = exports.matchmakingSearchesTotal = exports.matchmakingWaitSeconds = exports.matchmakingQueueSize = exports.cpuGamesTotal = exports.gameMoves = exports.gameDurationSeconds = exports.rematchesTotal = exports.gamesAbandonedTotal = exports.gamesWonTotal = exports.gamesStartedTotal = exports.httpRequestsTotal = exports.httpRequestDuration = void 0;
 const prom_client_1 = __importDefault(require("prom-client"));
 const register = new prom_client_1.default.Registry();
 exports.register = register;
@@ -78,10 +78,16 @@ exports.matchmakingWaitSeconds = new prom_client_1.default.Histogram({
     buckets: [1, 3, 5, 10, 20, 30, 45, 60],
     registers: [register],
 });
-exports.matchmakingTimeoutsTotal = new prom_client_1.default.Counter({
-    name: 'matchmaking_timeouts_total',
-    help: 'Queue searches that ended without an opponent',
-    labelNames: ['queue'],
+exports.matchmakingSearchesTotal = new prom_client_1.default.Counter({
+    name: 'matchmaking_searches_total',
+    help: 'Queue searches by outcome: instant (opponent already waiting), matched (after waiting), timeout, cancelled',
+    labelNames: ['queue', 'outcome'],
+    registers: [register],
+});
+exports.onlineRoomsTotal = new prom_client_1.default.Counter({
+    name: 'online_rooms_total',
+    help: 'Play-with-a-friend rooms: created, joined, and joins that failed (not_found, full)',
+    labelNames: ['event'],
     registers: [register],
 });
 exports.eloUpdatesTotal = new prom_client_1.default.Counter({
@@ -93,6 +99,16 @@ exports.eloUpdatesTotal = new prom_client_1.default.Counter({
 exports.activeSocketConnections = new prom_client_1.default.Gauge({
     name: 'socket_connections_active',
     help: 'Number of currently active socket connections',
+    registers: [register],
+});
+exports.socketConnectionsTotal = new prom_client_1.default.Counter({
+    name: 'socket_connections_total',
+    help: 'Socket connections opened',
+    registers: [register],
+});
+exports.socketConnectionsPeak = new prom_client_1.default.Gauge({
+    name: 'socket_connections_peak',
+    help: 'Most simultaneous socket connections since the server started',
     registers: [register],
 });
 exports.activeGameRooms = new prom_client_1.default.Gauge({

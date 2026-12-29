@@ -9,6 +9,7 @@ const fs_1 = __importDefault(require("fs"));
 const express_1 = __importDefault(require("express"));
 const mongoose_1 = __importDefault(require("mongoose"));
 const app_1 = require("./app");
+const dailyStats_1 = require("./utils/dailyStats");
 // ─── Static frontend (production, monolith only) ──────────────────────────────
 // Only active when the client build exists alongside the server (monolith deploy).
 // On Render + Vercel (separate deploys) this folder won't exist and is skipped.
@@ -29,6 +30,15 @@ mongoose_1.default
     .then(() => console.log('✅ MongoDB conectado'))
     .catch((err) => {
     console.warn('⚠️  MongoDB não conectado – persistência desativada:', err.message);
+});
+// Restarts per day show how often the Render free plan sleeps (each one wipes the in-memory counters).
+(0, dailyStats_1.countDaily)('server_starts');
+(0, dailyStats_1.startDailyStatsFlush)();
+// Render sends SIGTERM before stopping (deploy, sleep): save the last minute of counters first.
+process.once('SIGTERM', () => {
+    const exit = () => process.exit(0);
+    setTimeout(exit, 5000).unref();
+    (0, dailyStats_1.flushDailyStats)().finally(exit);
 });
 app_1.server.listen(PORT, () => {
     console.log(`🚀 Servidor rodando em http://localhost:${PORT}`);

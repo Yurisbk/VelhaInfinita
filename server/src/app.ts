@@ -12,7 +12,8 @@ import playerRouter from './routes/player';
 import { registerGameSocket } from './sockets/gameSocket';
 import { metricsMiddleware } from './middleware/metricsMiddleware';
 import { ipMiddleware } from './middleware/ipMiddleware';
-import { register, activeSocketConnections } from './utils/metrics';
+import { register, activeSocketConnections, socketConnectionsTotal, socketConnectionsPeak } from './utils/metrics';
+import { countDaily, noteDailyPeak } from './utils/dailyStats';
 import { safeEqual } from './utils/safeEqual';
 
 export const app = express();
@@ -29,9 +30,17 @@ export const io = new SocketIOServer(server, {
   pingTimeout: 20000,
 });
 
+let connections = 0;
+let peakConnections = 0;
 io.on('connection', (socket) => {
-  activeSocketConnections.inc();
-  socket.on('disconnect', () => activeSocketConnections.dec());
+  connections++;
+  peakConnections = Math.max(peakConnections, connections);
+  activeSocketConnections.set(connections);
+  socketConnectionsTotal.inc();
+  socketConnectionsPeak.set(peakConnections);
+  countDaily('socket_connections');
+  noteDailyPeak(connections);
+  socket.on('disconnect', () => activeSocketConnections.set(--connections));
 });
 registerGameSocket(io);
 

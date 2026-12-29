@@ -4,6 +4,7 @@ import fs from 'fs';
 import express from 'express';
 import mongoose from 'mongoose';
 import { app, server } from './app';
+import { countDaily, flushDailyStats, startDailyStatsFlush } from './utils/dailyStats';
 
 // ─── Static frontend (production, monolith only) ──────────────────────────────
 // Only active when the client build exists alongside the server (monolith deploy).
@@ -32,6 +33,17 @@ mongoose
       (err as Error).message,
     );
   });
+
+// Restarts per day show how often the Render free plan sleeps (each one wipes the in-memory counters).
+countDaily('server_starts');
+startDailyStatsFlush();
+
+// Render sends SIGTERM before stopping (deploy, sleep): save the last minute of counters first.
+process.once('SIGTERM', () => {
+  const exit = () => process.exit(0);
+  setTimeout(exit, 5_000).unref();
+  flushDailyStats().finally(exit);
+});
 
 server.listen(PORT, () => {
   console.log(`🚀 Servidor rodando em http://localhost:${PORT}`);

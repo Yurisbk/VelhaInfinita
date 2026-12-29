@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.metricsMiddleware = metricsMiddleware;
 const metrics_1 = require("../utils/metrics");
+const dailyStats_1 = require("../utils/dailyStats");
 function metricsMiddleware(req, res, next) {
     const start = Date.now();
     res.on('finish', () => {
@@ -16,6 +17,10 @@ function metricsMiddleware(req, res, next) {
         };
         metrics_1.httpRequestDuration.observe(labels, durationSec);
         metrics_1.httpRequestsTotal.inc(labels);
+        if (res.statusCode >= 500)
+            (0, dailyStats_1.countDaily)('http_5xx');
+        else if (res.statusCode === 429)
+            (0, dailyStats_1.countDaily)('http_429');
     });
     next();
 }
