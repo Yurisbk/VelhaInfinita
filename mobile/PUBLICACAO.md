@@ -4,17 +4,20 @@ Roteiro das tarefas manuais da Entrega 2 (plano `2026-10-12-android-monetizacao-
 (AdMob não personalizado, "Remover anúncios", exclusão de dados, in-app updates, AAB com upload key). O que falta são as
 contas, o preenchimento do Play Console e as dependências de servidor e web.
 
+Nunca publicou na Play Store? Comece pelo [`PASSO-A-PASSO-PLAY-STORE.md`](PASSO-A-PASSO-PLAY-STORE.md), que segue a ordem
+dos cliques e aponta para as seções deste arquivo.
+
 ## 0. Bloqueios: nada vai para a loja antes disto
-- [ ] **Entrega S (servidor) no ar:** o código já está pronto (`DELETE /api/player/:id` em `server/src/routes/player.ts`,
-      `GameRecord` sem nomes, IP só anonimizado no `ipMiddleware`, sanitização de nomes). Falta o **deploy** e rodar **uma
-      vez** a migração `npm run migrate:remove-names` (`server/src/scripts/migrate-remove-names.ts`, com backup antes), que
-      apaga os nomes dos `GameRecord` antigos. Sem a rota no ar, "Excluir meus dados" mostra erro, e o Play exige um caminho
-      de exclusão. A seção 6 descreve o servidor **depois** desse deploy.
-- [ ] **Entrega 3 (web):** `https://www.velhainfinita.com.br/privacidade` e `https://www.velhainfinita.com.br/excluir-dados`
-      publicadas; `app-ads.txt` estático em `https://www.velhainfinita.com.br/app-ads.txt` (hoje a rota devolve o HTML do SPA).
-      `/privacidade` deve explicar que o app sempre solicita anúncios não personalizados, mesmo que o formulário de
-      consentimento do Google (UE) mencione personalização.
-- [ ] Merge e deploy de `fix/telas-ranking-metricas` (o protocolo online do app é o dessa branch).
+- [ ] **Entrega S (servidor) no ar:** deploy feito em 29/12/2026 (`DELETE /api/player/:id` respondendo e CORS liberado para
+      `https://www.velhainfinita.com.br`). Falta rodar **uma vez** a migração `npm run migrate:remove-names`
+      (`server/src/scripts/migrate-remove-names.ts`, com backup antes), que apaga os nomes dos `GameRecord` antigos. A
+      seção 6 descreve o servidor **depois** dessa migração.
+- [ ] **Entrega 3 (web):** publicada em 29/12/2026: `https://www.velhainfinita.com.br/privacidade`,
+      `https://www.velhainfinita.com.br/excluir-dados` e `app-ads.txt` estático (`200 text/plain`). Faltam
+      `VITE_CONTROLLER_NAME` e `VITE_CONTACT_EMAIL` na Vercel (hoje as páginas legais mostram "[definir antes de publicar]")
+      e a linha do AdMob no `app-ads.txt`. `/privacidade` deve explicar que o app sempre solicita anúncios não
+      personalizados, mesmo que o formulário de consentimento do Google (UE) mencione personalização.
+- [x] Merge e deploy de `fix/telas-ranking-metricas` (o protocolo online do app é o dessa branch).
 - [ ] **(14)** Informar o e-mail público de contato e o nome do controlador, que vão para a política de privacidade e para a
       ficha da loja. O app não mostra e-mail.
 - [ ] **(15)** Validar com jurídico os pontos de ECA Digital (Lei 15.211/2025) e LGPD: público 13+, anúncios não personalizados
