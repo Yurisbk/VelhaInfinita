@@ -1,5 +1,6 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { GameState } from '../utils/gameLogic';
+import { useI18n } from '../i18n/I18nContext';
 
 interface GameStatusProps {
   state: GameState;
@@ -8,16 +9,18 @@ interface GameStatusProps {
 
 export default function GameStatus({
   state,
-  playerLabel = { X: 'Jogador X', O: 'Jogador O' },
+  playerLabel,
 }: GameStatusProps) {
+  const { t } = useI18n();
   const { winner, currentPlayer, fadingCell } = state;
+  const labels = playerLabel ?? { X: t.board.playerX, O: t.board.playerO };
 
   const message = winner
-    ? `🏆 ${playerLabel[winner]} venceu!`
-    : `Vez de ${playerLabel[currentPlayer]}`;
+    ? t.board.won(labels[winner])
+    : t.board.turn(labels[currentPlayer]);
   const subMessage =
     !winner && fadingCell !== null
-      ? '⚠️ A peça destacada some nesta jogada'
+      ? t.board.fadingWarning
       : '';
 
   return (
@@ -25,20 +28,20 @@ export default function GameStatus({
       {/* Entry animation only: the text must never wait on an exit animation,
           otherwise fast moves (or a background tab, where animation frames are
           paused) can leave a stale message on screen. */}
-      <motion.p
+      <m.p
         key={message}
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
         aria-live="polite"
         className={`text-lg sm:text-xl font-bold break-words ${
-          winner ? 'text-yellow-400' : 'text-white'
+          winner ? 'text-gold' : 'text-fg'
         }`}
       >
         {message}
-      </motion.p>
+      </m.p>
 
       {/* Fixed-height line so the board does not jump when the warning appears */}
-      <p className="min-h-[1.25rem] text-sm text-orange-400">
+      <p className="min-h-[1.25rem] text-sm text-warn">
         {subMessage && <span className="animate-pulse">{subMessage}</span>}
       </p>
     </div>

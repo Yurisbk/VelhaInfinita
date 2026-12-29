@@ -1,24 +1,26 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import Board from '../components/Board';
 import GameStatus from '../components/GameStatus';
 import PlayerSetup, { PlayerConfig } from '../components/PlayerSetup';
 import { useGame } from '../hooks/useGame';
 import { useReportResult } from '../hooks/useReportResult';
 import { chooseMove, Difficulty } from '../utils/aiLogic';
+import { useI18n } from '../i18n/I18nContext';
 
-const DIFFICULTIES: { value: Difficulty; label: string; color: string }[] = [
-  { value: 'easy', label: 'Fácil', color: 'bg-green-600 hover:bg-green-500' },
-  { value: 'medium', label: 'Médio', color: 'bg-yellow-600 hover:bg-yellow-500' },
-  { value: 'hard', label: 'Difícil', color: 'bg-red-600 hover:bg-red-500' },
-  { value: 'insane', label: 'Insano', color: 'bg-purple-800 hover:bg-purple-700' },
+const DIFFICULTIES: { value: Difficulty; color: string }[] = [
+  { value: 'easy', color: 'bg-green-600 hover:bg-green-500' },
+  { value: 'medium', color: 'bg-yellow-600 hover:bg-yellow-500' },
+  { value: 'hard', color: 'bg-red-600 hover:bg-red-500' },
+  { value: 'insane', color: 'bg-purple-800 hover:bg-purple-700' },
 ];
 
 const CPU_DELAY_MS = 400;
 
 export default function CPUGame() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [config, setConfig] = useState<PlayerConfig | null>(null);
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
   const { state, moves, startedAt, move, reset } = useGame();
@@ -55,14 +57,14 @@ export default function CPUGame() {
   if (!config) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-        <motion.h1
+        <m.h1
           className="text-2xl font-black text-center"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
         >
           🤖 vs CPU
-        </motion.h1>
-        <PlayerSetup mode="cpu" submitLabel="Continuar" onConfirm={handleConfig} onBack={() => navigate('/')} />
+        </m.h1>
+        <PlayerSetup mode="cpu" submitLabel={t.common.continue} onConfirm={handleConfig} onBack={() => navigate('/')} />
       </div>
     );
   }
@@ -70,19 +72,19 @@ export default function CPUGame() {
   if (!difficulty) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-        <motion.h1
+        <m.h1
           className="text-2xl font-black text-center"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
         >
           🤖 vs CPU
-        </motion.h1>
-        <motion.div
+        </m.h1>
+        <m.div
           className="card w-full max-w-sm text-center space-y-5"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <p className="text-white/60 text-sm">Escolha a dificuldade</p>
+          <p className="text-fg/60 text-sm">{t.cpu.chooseDifficulty}</p>
 
           <div className="space-y-3">
             {DIFFICULTIES.map((d) => (
@@ -91,20 +93,20 @@ export default function CPUGame() {
                 onClick={() => { reset(); setDifficulty(d.value); }}
                 className={`btn w-full ${d.color} text-white`}
               >
-                {d.label}
+                {t.cpu.levels[d.value]}
               </button>
             ))}
           </div>
 
           <button onClick={() => setConfig(null)} className="btn-ghost w-full text-sm">
-            ← Voltar
+            {t.common.back}
           </button>
-        </motion.div>
+        </m.div>
       </div>
     );
   }
 
-  const diffLabel = DIFFICULTIES.find((d) => d.value === difficulty)!.label;
+  const diffLabel = t.cpu.levels[difficulty];
   const playerLabel = {
     [humanSymbol]: `${config.player1Name} (${humanSymbol})`,
     [cpuSymbol]: `CPU (${cpuSymbol})`,
@@ -112,18 +114,18 @@ export default function CPUGame() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-      <motion.div
+      <m.div
         className="flex items-center gap-3"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
         <h1 className="text-2xl font-black">🤖 vs CPU</h1>
-        <span className="text-sm text-white/60 bg-white/10 px-3 py-1 rounded-full">
+        <span className="text-sm text-fg/60 bg-fg/10 px-3 py-1 rounded-full">
           {diffLabel}
         </span>
-      </motion.div>
+      </m.div>
 
-      <motion.div
+      <m.div
         className="card w-full max-w-sm space-y-5"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -136,22 +138,22 @@ export default function CPUGame() {
             onClick={reset}
             className={`col-span-2 text-sm ${state.winner ? 'btn-primary' : 'btn-ghost'}`}
           >
-            {state.winner ? 'Jogar novamente' : 'Reiniciar'}
+            {state.winner ? t.common.playAgain : t.common.restart}
           </button>
           <button onClick={() => setDifficulty(null)} className="btn-ghost text-sm px-3">
-            Dificuldade
+            {t.cpu.difficulty}
           </button>
           <button
             onClick={() => { setConfig(null); setDifficulty(null); }}
             className="btn-ghost text-sm px-3"
           >
-            Trocar símbolo
+            {t.cpu.switchSymbol}
           </button>
           <Link to="/" className="col-span-2 btn-ghost text-sm text-center">
-            Menu
+            {t.common.menu}
           </Link>
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

@@ -54,8 +54,10 @@ describe('Board — linha vencedora', () => {
     for (const i of [0, 3, 1, 4, 2]) s = move(s, i);
     render(<Board state={s} onMove={vi.fn()} />);
     const buttons = screen.getAllByRole('button');
+    // The winning color is the theme's gold token (index.css), yellow in dark and amber in light.
+    const GOLD = 'rgb(var(--gold))';
     const yellow = buttons.map((b) => (b as HTMLElement).style.borderColor);
-    expect(yellow.slice(0, 3).every((c) => c === 'rgb(250, 204, 21)')).toBe(true);
-    expect(yellow[3]).not.toBe('rgb(250, 204, 21)');
+    expect(yellow.slice(0, 3)).toEqual([GOLD, GOLD, GOLD]);
+    expect(yellow[3]).not.toBe(GOLD);
   });
 });

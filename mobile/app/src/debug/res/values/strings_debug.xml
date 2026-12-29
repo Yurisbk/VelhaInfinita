@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Só no debug: textos do simulador de compra e da depuração do UMP (não existem no release). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt-rBR">
+    <string name="debug_sim_title">Simulador de compra (só debug)</string>
+    <string name="debug_sim_current">Estado simulado: %1$s</string>
+    <string name="debug_sim_real">Play real</string>
+    <string name="debug_sim_refund">Reembolso / revogação (OWNED → NONE)</string>
+    <string name="debug_ump_title">UMP (só debug)</string>
+    <string name="debug_ump_eea">Geografia de depuração UE</string>
+    <string name="debug_ump_reset">Zerar consentimento do UMP</string>
+    <string name="debug_restart_hint">Mudanças no UMP valem ao reabrir o app.</string>
+</resources>

@@ -18,6 +18,7 @@ const gameSocket_1 = require("./sockets/gameSocket");
 const metricsMiddleware_1 = require("./middleware/metricsMiddleware");
 const ipMiddleware_1 = require("./middleware/ipMiddleware");
 const metrics_1 = require("./utils/metrics");
+const safeEqual_1 = require("./utils/safeEqual");
 exports.app = (0, express_1.default)();
 exports.server = http_1.default.createServer(exports.app);
 // ─── Socket.io ────────────────────────────────────────────────────────────────
@@ -26,6 +27,7 @@ exports.io = new socket_io_1.Server(exports.server, {
         origin: process.env.FRONTEND_URL ?? 'http://localhost:5173',
         methods: ['GET', 'POST'],
     },
+    maxHttpBufferSize: 4096, // game events are tiny; bigger frames are dropped with the connection
     pingInterval: 10000,
     pingTimeout: 20000,
 });
@@ -72,7 +74,17 @@ exports.app.use(globalLimiter);
 exports.app.use('/api/stats', stats_1.default);
 exports.app.use('/api/admin', adminLimiter, admin_1.default);
 exports.app.use('/api/player', player_1.default);
-exports.app.get('/metrics', async (_req, res) => {
+/** Prometheus scrape: off (404) unless METRICS_TOKEN is set, then Bearer token required. */
+exports.app.get('/metrics', async (req, res) => {
+    const token = process.env.METRICS_TOKEN;
+    if (!token) {
+        res.status(404).json({ message: 'Não encontrado.' });
+        return;
+    }
+    if (!(0, safeEqual_1.safeEqual)(req.headers.authorization, `Bearer ${token}`)) {
+        res.set('WWW-Authenticate', 'Bearer').status(401).json({ message: 'Não autorizado.' });
+        return;
+    }
     res.set('Content-Type', metrics_1.register.contentType);
     res.end(await metrics_1.register.metrics());
 });

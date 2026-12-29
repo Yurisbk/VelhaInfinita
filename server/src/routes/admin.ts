@@ -1,8 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { register } from '../utils/metrics';
 import { GameRecord } from '../models/GameRecord';
-import { Player } from '../models/Player';
+import { Player, PLAYED_RANKED } from '../models/Player';
 import { getRecentAccesses } from '../middleware/ipMiddleware';
+import { safeEqual } from '../utils/safeEqual';
 
 const router = Router();
 
@@ -13,7 +14,7 @@ function requireAdmin(req: Request, res: Response, next: () => void): void {
   const provided = req.headers['x-admin-password'];
   const expected = process.env.ADMIN_PASSWORD;
 
-  if (!expected || provided !== expected) {
+  if (!expected || !safeEqual(provided, expected)) {
     res.status(401).json({ message: 'Senha de admin incorreta.' });
     return;
   }
@@ -26,7 +27,7 @@ function requireAdmin(req: Request, res: Response, next: () => void): void {
 router.post('/verify', (req: Request, res: Response): void => {
   const { password } = req.body as { password?: string };
   const expected = process.env.ADMIN_PASSWORD;
-  if (!expected || password !== expected) {
+  if (!expected || !safeEqual(password, expected)) {
     res.status(401).json({ ok: false });
     return;
   }
@@ -126,7 +127,6 @@ router.get('/dashboard', requireAdmin, async (_req: Request, res: Response): Pro
     try {
       const since24h = new Date(Date.now() - 24 * 3600 * 1000);
       const since7d = new Date(Date.now() - 7 * 24 * 3600 * 1000);
-      const ranked = { $expr: { $gt: [{ $add: ['$rankedWins', '$rankedLosses'] }, 0] } };
 
       const [totalGames, gamesLast24h, byMode, cpuByDiff, gamesPerDay, recentGames, rankedPlayers, eloAgg, leaderboard] =
         await Promise.all([
@@ -161,11 +161,11 @@ router.get('/dashboard', requireAdmin, async (_req: Request, res: Response): Pro
           GameRecord.find()
             .sort({ createdAt: -1 })
             .limit(10)
-            .select('-_id mode winner durationSeconds moves abandoned difficulty players createdAt')
+            .select('-_id mode winner durationSeconds moves abandoned difficulty createdAt')
             .lean(),
-          Player.countDocuments(ranked),
-          Player.aggregate<{ avg: number }>([{ $match: ranked }, { $group: { _id: null, avg: { $avg: '$elo' } } }]),
-          Player.find(ranked).sort({ elo: -1 }).limit(10).select('-_id name elo rankedWins rankedLosses').lean(),
+          Player.countDocuments(PLAYED_RANKED),
+          Player.aggregate<{ avg: number }>([{ $match: PLAYED_RANKED }, { $group: { _id: null, avg: { $avg: '$elo' } } }]),
+          Player.find(PLAYED_RANKED).sort({ elo: -1 }).limit(10).select('-_id name elo rankedWins rankedLosses').lean(),
         ]);
 
       mongoData = {
@@ -183,9 +183,7 @@ router.get('/dashboard', requireAdmin, async (_req: Request, res: Response): Pro
       // MongoDB offline — retorna só as métricas do Prometheus
     }
 
-    const recentAccesses = getRecentAccesses(100).map(({ ip: _ip, ...rest }) => rest);
-
-    res.json({ prometheus: prometheusData, mongo: mongoData, recentAccesses });
+    res.json({ prometheus: prometheusData, mongo: mongoData, recentAccesses: getRecentAccesses(100) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Erro ao coletar métricas.' });

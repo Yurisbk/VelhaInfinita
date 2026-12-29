@@ -35,15 +35,24 @@ export interface GameReport {
 }
 
 export const api = {
+  /** Fire-and-forget: wakes the free-tier server up while the visitor is still on the menu */
+  warmUp(): void {
+    fetch(`${BASE}/health`).catch(() => {});
+  },
   getStats(): Promise<unknown> {
     return request<unknown>('/stats');
   },
-  /** Resolves null when the player has never played a ranked game */
+  /** Resolves null when the server has no profile: 204 for a valid id (never played ranked, or deleted), 404 from an older server, or any error. */
   getPlayer(playerId: string): Promise<PlayerStats | null> {
     return request<PlayerStats>(`/player/${encodeURIComponent(playerId)}`).catch(() => null);
   },
   getLeaderboard(): Promise<PlayerStats[]> {
     return request<PlayerStats[]>('/player/leaderboard');
+  },
+  /** true only on 204; any other status (404 included) or a network error is a failure, same as the app. */
+  deletePlayer(playerId: string): Promise<boolean> {
+    return fetch(`${BASE}/player/${encodeURIComponent(playerId)}`, { method: 'DELETE' })
+      .then((res) => res.status === 204, () => false);
   },
   /** Fire-and-forget: local/CPU results only feed the metrics */
   reportGame(report: GameReport): void {

@@ -1,11 +1,17 @@
 import { useState, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { m, AnimatePresence } from 'framer-motion';
 import { usePlayer } from '../context/PlayerContext';
+import DeleteMyData from '../components/DeleteMyData';
+import { useI18n } from '../i18n/I18nContext';
+
+const linkClass = 'text-accent underline underline-offset-2 hover:text-fg';
 
 export default function Perfil() {
   const { playerName, hasConsented, setPlayerName, giveConsent } = usePlayer();
+  const { t } = useI18n();
   const navigate = useNavigate();
+  const from = (useLocation().state as { from?: unknown } | null)?.from;
   const [nameInput, setNameInput] = useState(playerName);
   const [showLGPD, setShowLGPD] = useState(!hasConsented);
   const [saved, setSaved] = useState(false);
@@ -16,7 +22,8 @@ export default function Perfil() {
     if (!trimmed) return;
     giveConsent(trimmed);
     setShowLGPD(false);
-    navigate('/');
+    // Back to the online page that sent the player here; only internal paths ("//host" and "/\host" are external).
+    navigate(typeof from === 'string' && /^\/(?![/\\])/.test(from) ? from : '/');
   }
 
   function handleSave(e: FormEvent) {
@@ -32,7 +39,7 @@ export default function Perfil() {
     <div className="flex-1 flex items-center justify-center px-4 py-12">
       <AnimatePresence mode="wait">
         {showLGPD ? (
-          <motion.div
+          <m.div
             key="lgpd"
             className="card w-full max-w-lg space-y-6"
             initial={{ opacity: 0, y: 30 }}
@@ -41,40 +48,39 @@ export default function Perfil() {
           >
             <div className="text-center">
               <span className="text-4xl">♾️</span>
-              <h1 className="text-2xl font-black mt-2">Bem-vindo à Velha Infinita!</h1>
-              <p className="text-white/60 text-sm mt-1">Antes de jogar, escolha como quer ser chamado.</p>
+              <h1 className="text-2xl font-black mt-2">{t.profile.welcome}</h1>
+              <p className="text-fg/60 text-sm mt-1">{t.profile.chooseName}</p>
             </div>
 
             <form onSubmit={handleConsent} className="space-y-4">
               <div>
-                <label className="block text-sm text-white/60 mb-1">Seu apelido</label>
+                <label htmlFor="apelido" className="block text-sm text-fg/60 mb-1">{t.profile.nickname}</label>
                 <input
+                  id="apelido"
                   type="text"
                   className="input"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="Como quer ser chamado?"
+                  placeholder={t.profile.nicknamePlaceholder}
                   maxLength={20}
                   autoFocus
                   required
                 />
               </div>
 
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3 text-sm text-white/70">
-                <p className="font-semibold text-white/90 flex items-center gap-2">
-                  <span>🔒</span> Aviso de Privacidade (LGPD)
+              <div className="bg-fg/5 border border-fg/10 rounded-2xl p-4 space-y-3 text-sm text-fg/70">
+                <p className="font-semibold text-fg/90 flex items-center gap-2">
+                  <span aria-hidden="true">🔒</span> {t.profile.noticeTitle}
                 </p>
-                <p>
-                  Ao jogar, coletamos os seguintes dados:
-                </p>
-                <ul className="list-disc list-inside space-y-1 text-white/60">
-                  <li><strong className="text-white/80">Apelido:</strong> salvo em cookie no seu navegador por 1 ano para personalizar a experiência.</li>
-                  <li><strong className="text-white/80">Endereço IP:</strong> registrado para fins de estatísticas anônimas de acesso e localização geográfica aproximada.</li>
-                  <li><strong className="text-white/80">Cookies de sessão:</strong> utilizados exclusivamente para manter suas preferências locais.</li>
+                <ul className="list-disc list-inside space-y-1 text-fg/60">
+                  {t.profile.notice.map((item) => (
+                    <li key={item.label}><strong className="text-fg/80">{item.label}</strong> {item.text}</li>
+                  ))}
                 </ul>
-                <p className="text-white/50 text-xs">
-                  Os dados são utilizados apenas para melhorar a experiência do jogo. Não compartilhamos informações pessoais com terceiros.
-                  Base legal: consentimento (Art. 7º, I, LGPD). Você pode limpar os cookies a qualquer momento pelo seu navegador.
+                <p className="text-fg/60 text-xs">{t.profile.noticeFootnote}</p>
+                <p className="text-xs flex flex-wrap gap-x-4 gap-y-1">
+                  <Link to="/privacidade" className={linkClass}>{t.footer.privacy}</Link>
+                  <Link to="/excluir-dados" className={linkClass}>{t.footer.deleteData}</Link>
                 </p>
               </div>
 
@@ -83,29 +89,30 @@ export default function Perfil() {
                 className="btn-primary w-full"
                 disabled={!nameInput.trim()}
               >
-                Aceitar e Jogar
+                {t.profile.accept}
               </button>
             </form>
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="perfil"
             className="card w-full max-w-md space-y-6"
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
           >
-            <h1 className="text-2xl font-black text-center">Meu Perfil</h1>
+            <h1 className="text-2xl font-black text-center">{t.profile.title}</h1>
 
             <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <label className="block text-sm text-white/60 mb-1">Seu apelido</label>
+                <label htmlFor="apelido" className="block text-sm text-fg/60 mb-1">{t.profile.nickname}</label>
                 <input
+                  id="apelido"
                   type="text"
                   className="input"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="Seu apelido"
+                  placeholder={t.profile.nickname}
                   maxLength={20}
                   required
                 />
@@ -113,14 +120,14 @@ export default function Perfil() {
 
               <AnimatePresence>
                 {saved && (
-                  <motion.p
+                  <m.p
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="text-green-400 text-sm text-center"
+                    className="text-win text-sm text-center"
                   >
-                    Salvo com sucesso!
-                  </motion.p>
+                    {t.profile.saved}
+                  </m.p>
                 )}
               </AnimatePresence>
 
@@ -129,15 +136,19 @@ export default function Perfil() {
                 className="btn-primary w-full"
                 disabled={!nameInput.trim() || nameInput.trim() === playerName}
               >
-                Salvar
+                {t.profile.save}
               </button>
             </form>
 
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 text-xs text-white/50 space-y-2">
-              <p className="font-semibold text-white/70">Seus dados armazenados</p>
-              <p>Apelido e preferências são salvos em cookies no seu navegador (1 ano). Para remover, limpe os cookies do site.</p>
-            </div>
-          </motion.div>
+            <section aria-labelledby="seus-dados" className="bg-fg/5 border border-fg/10 rounded-2xl p-4 text-xs text-fg/60 space-y-3">
+              <h2 id="seus-dados" className="font-semibold text-fg/70">{t.profile.yourData}</h2>
+              <p>
+                {t.profile.yourDataText}{' '}
+                <Link to="/privacidade" className={linkClass}>{t.footer.privacy}</Link>
+              </p>
+              <DeleteMyData />
+            </section>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

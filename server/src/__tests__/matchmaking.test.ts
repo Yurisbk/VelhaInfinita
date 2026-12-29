@@ -12,6 +12,7 @@ import http from 'http';
 process.env.NODE_ENV = 'test';
 process.env.ADMIN_PASSWORD = 'test-admin-secret';
 process.env.FRONTEND_URL = 'http://localhost:5173';
+process.env.METRICS_TOKEN = 'test-metrics-token';
 
 let mongod: MongoMemoryServer;
 let serverAddress: string;
@@ -69,10 +70,13 @@ async function matchPair(
   const b = await connect();
   const aStart = once<Started>(a, 'game_start');
   const bStart = once<Started>(b, 'game_start');
+  // game_start is followed by the initial game_update; drain it so callers only see move results.
+  const aFirstUpdate = once(a, 'game_update');
+  const bFirstUpdate = once(b, 'game_update');
   a.emit(queue, { name: 'Alice', symbol: 'X', playerId: ids[0] });
   await once(a, 'queue_joined');
   b.emit(queue, { name: 'Bob', symbol: 'O', playerId: ids[1] });
-  const [sa, sb] = await Promise.all([aStart, bStart]);
+  const [sa, sb] = await Promise.all([aStart, bStart, aFirstUpdate, bFirstUpdate]);
   expect(sa.opponentName).toBe('Bob');
   expect(sb.opponentName).toBe('Alice');
   return sa.symbol === 'X'
@@ -126,6 +130,27 @@ describe('Ranked mode', () => {
     expect(await GameRecord.countDocuments({ mode: 'ranked' })).toBe(before + 1);
   });
 
+  it('stores the game without player names', async () => {
+    const { GameRecord } = await import('../models/GameRecord');
+    const { x, o } = await matchPair('join_ranked_queue', ['ranked-noname-01', 'ranked-noname-02']);
+    await playXWins(x, o);
+    await wait(200);
+    const latest = await GameRecord.collection.findOne({ mode: 'ranked' }, { sort: { createdAt: -1 } });
+    expect(latest).not.toBeNull();
+    expect(latest).not.toHaveProperty('players');
+  });
+
+  it('sanitizes the name sent to the ranked queue', async () => {
+    const [rlo, zwsp, nl] = [0x202e, 0x200b, 0x0a].map((c) => String.fromCharCode(c));
+    const a = await connect();
+    const b = await connect();
+    const bStart = once<Started>(b, 'game_start');
+    a.emit('join_ranked_queue', { name: `${rlo}Evil${zwsp}<b>Name</b>${nl}`, playerId: 'ranked-dirty-0001' });
+    await once(a, 'queue_joined');
+    b.emit('join_ranked_queue', { name: 'Clean', playerId: 'ranked-clean-0001' });
+    expect((await bStart).opponentName).toBe('EvilbNameb');
+  });
+
   it('never matches the same player id against itself (two tabs)', async () => {
     const a = await connect();
     const b = await connect();
@@ -153,6 +178,70 @@ describe('Ranked mode', () => {
     expect((await elo).delta).toBeGreaterThan(0);
     const quitter = await request(serverAddress).get(`/api/player/${oId}`);
     expect(quitter.body.rankedLosses).toBe(1);
+  });
+});
+
+describe('Deleting data during a ranked match (C5)', () => {
+  async function skippedCount(): Promise<number> {
+    const text = (await request(serverAddress).get('/metrics').set('Authorization', 'Bearer test-metrics-token')).text;
+    const line = text.split('\n').find((l) => l.startsWith('elo_updates_total{status="skipped"}'));
+    return line ? Number(line.split(' ')[1]) : 0;
+  }
+
+  it.each(['win', 'abandon'] as const)('a player deleted mid-game is not recreated when the game ends (%s)', async (ending) => {
+    const { Player } = await import('../models/Player');
+    const ids: [string, string] = [`gone-${ending}-0001`, `kept-${ending}-0002`];
+    await Player.create({ playerId: ids[1], name: 'Kept', elo: 1100, rankedWins: 1 });
+    const boardBefore = (await request(serverAddress).get('/api/player/leaderboard')).body;
+    const { x, o, xId } = await matchPair('join_ranked_queue', ids);
+    const goneSocket = xId === ids[0] ? x : o;
+    const skippedBefore = await skippedCount();
+    let eloEvents = 0;
+    x.on('elo_update', () => eloEvents++);
+    o.on('elo_update', () => eloEvents++);
+
+    expect((await request(serverAddress).delete(`/api/player/${ids[0]}`)).status).toBe(204);
+    if (ending === 'win') await playXWins(x, o);
+    else goneSocket.disconnect();
+    await wait(300);
+
+    expect((await request(serverAddress).get(`/api/player/${ids[0]}`)).status).toBe(204);
+    expect(await Player.findOne({ playerId: ids[0] }).lean()).toBeNull();
+    expect((await request(serverAddress).get('/api/player/leaderboard')).body).toEqual(boardBefore);
+    expect(await Player.findOne({ playerId: ids[1] }).lean()).toMatchObject({ elo: 1100, rankedWins: 1, rankedLosses: 0 });
+    expect(eloEvents).toBe(0);
+    expect(await skippedCount()).toBe(skippedBefore + 1);
+  });
+
+  it('a delete racing the end of the game still wins', async () => {
+    const { Player } = await import('../models/Player');
+    const { x, o, xId } = await matchPair('join_ranked_queue', ['race-win-0001', 'race-lose-0002']);
+    const seq: [ClientSocket, number][] = [[x, 0], [o, 3], [x, 1], [o, 4]];
+    for (const [s, idx] of seq) {
+      const update = once<State>(x, 'game_update');
+      s.emit('make_move', idx);
+      await update;
+    }
+    x.emit('make_move', 2); // winning move: the ELO upsert starts while the DELETE is on its way
+    expect((await request(serverAddress).delete(`/api/player/${xId}`)).status).toBe(204);
+    await wait(300);
+    expect(await Player.findOne({ playerId: xId }).lean()).toBeNull();
+  });
+
+  it('a deleted player waiting in the ranked queue is taken out of it', async () => {
+    const { Player } = await import('../models/Player');
+    const a = await connect();
+    const b = await connect();
+    a.emit('join_ranked_queue', { name: 'Queued', playerId: 'queued-gone-0001' });
+    await once(a, 'queue_joined');
+    const left = once(a, 'queue_left');
+
+    expect((await request(serverAddress).delete('/api/player/queued-gone-0001')).status).toBe(204);
+    await left;
+
+    b.emit('join_ranked_queue', { name: 'Next', playerId: 'queued-next-0002' });
+    expect(await once<{ position: number }>(b, 'queue_joined')).toEqual({ position: 1 });
+    expect(await Player.findOne({ playerId: 'queued-gone-0001' }).lean()).toBeNull();
   });
 });
 
@@ -248,6 +337,23 @@ describe('POST /api/stats/game (local and CPU results)', () => {
     expect(res.status).toBe(201);
   });
 
+  it('pre-consent calls persist nothing identifying, even if a client sends a name or id', async () => {
+    const { GameRecord } = await import('../models/GameRecord');
+    const { Player } = await import('../models/Player');
+    const players = await Player.countDocuments();
+    await request(serverAddress).get('/api/health');
+    const res = await request(serverAddress)
+      .post('/api/stats/game')
+      .send({ ...valid, name: 'Fulano', playerId: 'leaky-id-0001', players: ['Fulano'], ip: '203.0.113.9' });
+    expect(res.status).toBe(201);
+    await wait(200);
+    const latest = await GameRecord.collection.findOne({}, { sort: { createdAt: -1 } });
+    expect(Object.keys(latest!).sort()).toEqual(
+      ['__v', '_id', 'abandoned', 'createdAt', 'difficulty', 'durationSeconds', 'humanWon', 'mode', 'moves', 'updatedAt', 'winner'],
+    );
+    expect(await Player.countDocuments()).toBe(players);
+  });
+
   it.each([
     ['online modes', { ...valid, mode: 'ranked' }],
     ['bad winner', { ...valid, winner: 'Z' }],
@@ -262,7 +368,7 @@ describe('POST /api/stats/game (local and CPU results)', () => {
 
 describe('Metrics', () => {
   async function metricsText(): Promise<string> {
-    return (await request(serverAddress).get('/metrics')).text;
+    return (await request(serverAddress).get('/metrics').set('Authorization', 'Bearer test-metrics-token')).text;
   }
 
   function gauge(text: string, name: string): number {

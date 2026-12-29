@@ -5,6 +5,7 @@ const metrics_1 = require("../utils/metrics");
 const GameRecord_1 = require("../models/GameRecord");
 const Player_1 = require("../models/Player");
 const ipMiddleware_1 = require("../middleware/ipMiddleware");
+const safeEqual_1 = require("../utils/safeEqual");
 const router = (0, express_1.Router)();
 /**
  * Middleware: verifica o cabeçalho "x-admin-password" contra ADMIN_PASSWORD do env.
@@ -12,7 +13,7 @@ const router = (0, express_1.Router)();
 function requireAdmin(req, res, next) {
     const provided = req.headers['x-admin-password'];
     const expected = process.env.ADMIN_PASSWORD;
-    if (!expected || provided !== expected) {
+    if (!expected || !(0, safeEqual_1.safeEqual)(provided, expected)) {
         res.status(401).json({ message: 'Senha de admin incorreta.' });
         return;
     }
@@ -24,7 +25,7 @@ function requireAdmin(req, res, next) {
 router.post('/verify', (req, res) => {
     const { password } = req.body;
     const expected = process.env.ADMIN_PASSWORD;
-    if (!expected || password !== expected) {
+    if (!expected || !(0, safeEqual_1.safeEqual)(password, expected)) {
         res.status(401).json({ ok: false });
         return;
     }
@@ -101,7 +102,6 @@ router.get('/dashboard', requireAdmin, async (_req, res) => {
         try {
             const since24h = new Date(Date.now() - 24 * 3600 * 1000);
             const since7d = new Date(Date.now() - 7 * 24 * 3600 * 1000);
-            const ranked = { $expr: { $gt: [{ $add: ['$rankedWins', '$rankedLosses'] }, 0] } };
             const [totalGames, gamesLast24h, byMode, cpuByDiff, gamesPerDay, recentGames, rankedPlayers, eloAgg, leaderboard] = await Promise.all([
                 GameRecord_1.GameRecord.countDocuments(),
                 GameRecord_1.GameRecord.countDocuments({ createdAt: { $gte: since24h } }),
@@ -134,11 +134,11 @@ router.get('/dashboard', requireAdmin, async (_req, res) => {
                 GameRecord_1.GameRecord.find()
                     .sort({ createdAt: -1 })
                     .limit(10)
-                    .select('-_id mode winner durationSeconds moves abandoned difficulty players createdAt')
+                    .select('-_id mode winner durationSeconds moves abandoned difficulty createdAt')
                     .lean(),
-                Player_1.Player.countDocuments(ranked),
-                Player_1.Player.aggregate([{ $match: ranked }, { $group: { _id: null, avg: { $avg: '$elo' } } }]),
-                Player_1.Player.find(ranked).sort({ elo: -1 }).limit(10).select('-_id name elo rankedWins rankedLosses').lean(),
+                Player_1.Player.countDocuments(Player_1.PLAYED_RANKED),
+                Player_1.Player.aggregate([{ $match: Player_1.PLAYED_RANKED }, { $group: { _id: null, avg: { $avg: '$elo' } } }]),
+                Player_1.Player.find(Player_1.PLAYED_RANKED).sort({ elo: -1 }).limit(10).select('-_id name elo rankedWins rankedLosses').lean(),
             ]);
             mongoData = {
                 totalGames,
@@ -155,8 +155,7 @@ router.get('/dashboard', requireAdmin, async (_req, res) => {
         catch {
             // MongoDB offline — retorna só as métricas do Prometheus
         }
-        const recentAccesses = (0, ipMiddleware_1.getRecentAccesses)(100).map(({ ip: _ip, ...rest }) => rest);
-        res.json({ prometheus: prometheusData, mongo: mongoData, recentAccesses });
+        res.json({ prometheus: prometheusData, mongo: mongoData, recentAccesses: (0, ipMiddleware_1.getRecentAccesses)(100) });
     }
     catch (err) {
         console.error(err);
