@@ -29,4 +29,13 @@ PlayerSchema.index({ elo: -1, rankedWins: -1 });
 // almost every Player is ranked (they are created by ranked games). Add a partial index if unranked players pile up.
 export const PLAYED_RANKED = { $or: [{ rankedWins: { $gt: 0 } }, { rankedLosses: { $gt: 0 } }] };
 
+/** Ranked games a new player plays (against people or, with nobody online, the CPU) before entering the ranking. */
+export const PLACEMENT_GAMES = 5;
+
+/**
+ * Finished the placement games: only these players are in the leaderboard and have a position.
+ * $expr cannot use an index, but the leaderboard and the position still walk the elo index and only filter with it.
+ */
+export const PLACED = { $expr: { $gte: [{ $add: ['$rankedWins', '$rankedLosses'] }, PLACEMENT_GAMES] } };
+
 export const Player = mongoose.model<IPlayer>('Player', PlayerSchema);

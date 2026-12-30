@@ -22,7 +22,10 @@ export interface PlayerStats {
   elo: number;
   rankedWins: number;
   rankedLosses: number;
+  /** Missing while in placement */
   rank?: number;
+  /** Present while the player has not finished the placement games */
+  placement?: { played: number; total: number };
 }
 
 export interface GameReport {

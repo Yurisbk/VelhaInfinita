@@ -86,11 +86,11 @@ describe('GET /api/player/:id: contrato da rodada 3', () => {
   it('perfil existente continua 200 com os campos públicos e a posição, sem _id', async () => {
     const { Player } = await import('../models/Player');
     await Player.create({ playerId: 'qa3-top-player-01', name: 'Topo', elo: 1300, rankedWins: 5, rankedLosses: 0 });
-    await Player.create({ playerId: 'qa3-second-plr-02', name: 'Segundo', elo: 1200, rankedWins: 2, rankedLosses: 1 });
+    await Player.create({ playerId: 'qa3-second-plr-02', name: 'Segundo', elo: 1200, rankedWins: 3, rankedLosses: 2 });
 
     const res = await get('qa3-second-plr-02');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ playerId: 'qa3-second-plr-02', name: 'Segundo', elo: 1200, rankedWins: 2, rankedLosses: 1, rank: 2 });
+    expect(res.body).toEqual({ playerId: 'qa3-second-plr-02', name: 'Segundo', elo: 1200, rankedWins: 3, rankedLosses: 2, rank: 2 });
   });
 
   it('/leaderboard continua sendo o ranking, não um id', async () => {
@@ -114,6 +114,12 @@ describe('GET /api/player/:id: contrato da rodada 3', () => {
 
 describe('apelido com invisíveis numa ranqueada de verdade (socket → banco → ranking)', () => {
   it('quem entra como "Ana" + invisíveis aparece como "Ana" para o oponente, no perfil e no ranking', async () => {
+    // Already placed, so both show up in the ranking after the game (the name is refreshed by the result).
+    const { Player } = await import('../models/Player');
+    await Player.create([
+      { playerId: 'qa3-fake-ana-0001', name: 'Old', elo: 1000, rankedWins: 3, rankedLosses: 2 },
+      { playerId: 'qa3-beto-real-002', name: 'Old', elo: 1000, rankedWins: 2, rankedLosses: 3 },
+    ]);
     const a = await connect();
     const b = await connect();
     const starts = [once<{ symbol: 'X' | 'O'; opponentName?: string }>(a, 'game_start'), once<{ symbol: 'X' | 'O'; opponentName?: string }>(b, 'game_start')];

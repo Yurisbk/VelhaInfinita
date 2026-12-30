@@ -253,14 +253,23 @@ fun LoadingText(text: String) {
 fun StatsRow(stats: MyStats?) {
     val none = stringResource(R.string.stat_none)
     val elo = stats?.elo?.toString() ?: none
+    val placement = stats?.placement
     val rank = stats?.rank?.let { stringResource(R.string.stat_rank_value, it) } ?: none
-    val description = stringResource(R.string.stats_cd, elo, rank, stats?.wins ?: 0, stats?.losses ?: 0)
+    val description = if (placement != null) {
+        stringResource(R.string.stats_placement_cd, elo, placement.played, placement.total, stats.wins, stats.losses)
+    } else {
+        stringResource(R.string.stats_cd, elo, rank, stats?.wins ?: 0, stats?.losses ?: 0)
+    }
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.SpaceAround,
     ) {
         Stat(elo, stringResource(R.string.stat_elo), VelhaColors.Elo)
-        Stat(rank, stringResource(R.string.stat_position), Color.White)
+        if (placement != null) {
+            Stat(stringResource(R.string.stat_placement_value, placement.played, placement.total), stringResource(R.string.stat_placement), Color.White)
+        } else {
+            Stat(rank, stringResource(R.string.stat_position), Color.White)
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row {
                 Text("${stats?.wins ?: 0}", color = VelhaColors.Win, fontSize = 22.sp, fontWeight = FontWeight.Black)

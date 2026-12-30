@@ -4,7 +4,7 @@
  */
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
-import { Player, PLAYED_RANKED } from '../models/Player';
+import { Player, PLAYED_RANKED, PLACED, PLACEMENT_GAMES } from '../models/Player';
 import { GameRecord } from '../models/GameRecord';
 
 const OLD_RANKED = { $expr: { $gt: [{ $add: ['$rankedWins', '$rankedLosses'] }, 0] } };
@@ -98,6 +98,18 @@ describe('ranking queries', () => {
     ]).explain('executionStats');
     expectIndexOnly(explain);
     console.log('rank explain', JSON.stringify(winningStages(explain)));
+  });
+
+  it('placed-only leaderboard and position still walk the elo index', async () => {
+    const top = await leaderboard(PLACED).lean();
+    expect(top.length).toBeGreaterThan(0);
+    expect(top.every((p) => p.rankedWins + p.rankedLosses >= PLACEMENT_GAMES)).toBe(true);
+    const board = (await leaderboard(PLACED).explain('executionStats')) as unknown as { executionStats: { totalDocsExamined: number } };
+    expectIndexOnly(board);
+    expect(board.executionStats.totalDocsExamined).toBeLessThanOrEqual(200);
+    const rank = await Player.aggregate([{ $match: { elo: { $gt: 1000 }, ...PLACED } }, { $count: 'n' }]).explain('executionStats');
+    expectIndexOnly(rank);
+    console.log('placed explain', JSON.stringify({ leaderboard: winningStages(board), docs: board.executionStats.totalDocsExamined, rank: winningStages(rank) }));
   });
 
   it('findOne and deleteOne by playerId use the playerId index', async () => {

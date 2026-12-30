@@ -156,9 +156,11 @@ async function mongoSnapshot(days) {
     const since24h = new Date(Date.now() - 24 * 3600 * 1000);
     const dayList = (0, day_1.lastDays)(days);
     const notAbandoned = { $ne: ['$abandoned', true] };
+    // Placement games against the CPU are ranked, but shown apart so they never pass for games between people.
+    const modeKey = { $cond: ['$vsBot', 'ranked_bot', '$mode'] };
     // Counts still waiting for the periodic flush would otherwise be missing from today.
     await (0, dailyStats_1.flushDailyStats)();
-    const [totalGames, gamesLast24h, [games], [players], recentGames, rankedPlayers, eloAgg, leaderboard, daily] = await Promise.all([
+    const [totalGames, gamesLast24h, [games], [players], recentGames, rankedPlayers, playedRanked, eloAgg, leaderboard, daily] = await Promise.all([
         GameRecord_1.GameRecord.estimatedDocumentCount(),
         GameRecord_1.GameRecord.countDocuments({ createdAt: { $gte: since24h } }),
         GameRecord_1.GameRecord.aggregate([
@@ -168,7 +170,7 @@ async function mongoSnapshot(days) {
                     byMode: [
                         {
                             $group: {
-                                _id: '$mode',
+                                _id: modeKey,
                                 count: { $sum: 1 },
                                 abandoned: { $sum: { $cond: ['$abandoned', 1, 0] } },
                                 // Abandoned games stop early: averaging them in would hide how long a real game takes.
@@ -183,7 +185,7 @@ async function mongoSnapshot(days) {
                             $group: {
                                 _id: {
                                     day: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: day_1.METRICS_TZ } },
-                                    mode: '$mode',
+                                    mode: modeKey,
                                 },
                                 count: { $sum: 1 },
                             },
@@ -192,7 +194,7 @@ async function mongoSnapshot(days) {
                     perHour: [{ $group: { _id: { $hour: { date: '$createdAt', timezone: day_1.METRICS_TZ } }, count: { $sum: 1 } } }],
                     // Who wins between two people: abandonments say nothing about the first-move advantage, and the CPU skews it.
                     winners: [
-                        { $match: { abandoned: { $ne: true }, mode: { $ne: 'cpu' }, winner: { $in: ['X', 'O'] } } },
+                        { $match: { abandoned: { $ne: true }, mode: { $ne: 'cpu' }, vsBot: { $ne: true }, winner: { $in: ['X', 'O'] } } },
                         { $group: { _id: '$winner', count: { $sum: 1 } } },
                     ],
                     cpu: [
@@ -236,11 +238,12 @@ async function mongoSnapshot(days) {
         GameRecord_1.GameRecord.find()
             .sort({ createdAt: -1 })
             .limit(10)
-            .select('-_id mode winner durationSeconds moves abandoned difficulty createdAt')
+            .select('-_id mode winner durationSeconds moves abandoned difficulty vsBot createdAt')
             .lean(),
+        Player_1.Player.countDocuments(Player_1.PLACED),
         Player_1.Player.countDocuments(Player_1.PLAYED_RANKED),
-        Player_1.Player.aggregate([{ $match: Player_1.PLAYED_RANKED }, { $group: { _id: null, avg: { $avg: '$elo' } } }]),
-        Player_1.Player.find(Player_1.PLAYED_RANKED).sort({ elo: -1 }).limit(10).select('-_id name elo rankedWins rankedLosses').lean(),
+        Player_1.Player.aggregate([{ $match: Player_1.PLACED }, { $group: { _id: null, avg: { $avg: '$elo' } } }]),
+        Player_1.Player.find(Player_1.PLACED).sort({ elo: -1, rankedWins: -1 }).limit(10).select('-_id name elo rankedWins rankedLosses').lean(),
         DailyStat_1.DailyStat.find({ day: { $gte: dayList[0] } }).sort({ day: 1 }).select('-_id day c peakConnections').lean(),
     ]);
     const perDay = dayList.map((day) => {
@@ -268,6 +271,8 @@ async function mongoSnapshot(days) {
         totalGames,
         gamesLast24h,
         rankedPlayers,
+        /** played ranked but not all placement games yet */
+        inPlacement: playedRanked - rankedPlayers,
         avgElo: eloAgg[0] ? Math.round(eloAgg[0].avg) : null,
         leaderboard,
         recentGames: recentGames.map((g) => ({ ...g, moves: undefined, moveCount: g.moves?.length ?? 0 })),

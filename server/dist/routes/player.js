@@ -6,12 +6,12 @@ const gameSocket_1 = require("../sockets/gameSocket");
 const router = (0, express_1.Router)();
 /**
  * GET /api/player/leaderboard
- * Top players by ELO (only players with at least one ranked game).
+ * Top players by ELO (only players who finished the placement games).
  * Declared before /:id so "leaderboard" is not treated as an id.
  */
 router.get('/leaderboard', async (_req, res) => {
     try {
-        const players = await Player_1.Player.find(Player_1.PLAYED_RANKED)
+        const players = await Player_1.Player.find(Player_1.PLACED)
             .sort({ elo: -1, rankedWins: -1 })
             .limit(10)
             .select('-_id name elo rankedWins rankedLosses')
@@ -25,7 +25,7 @@ router.get('/leaderboard', async (_req, res) => {
 });
 /**
  * GET /api/player/:id
- * Returns public player stats (elo, name, wins, losses).
+ * Returns public player stats (elo, name, wins, losses). In placement there is no rank yet, only `placement`.
  * 204 for a valid id with no profile: never played ranked, or deleted (indistinguishable on purpose).
  */
 router.get('/:id', async (req, res) => {
@@ -40,7 +40,12 @@ router.get('/:id', async (req, res) => {
             res.status(204).end();
             return;
         }
-        const rank = (await Player_1.Player.countDocuments({ elo: { $gt: player.elo }, ...Player_1.PLAYED_RANKED })) + 1;
+        const played = player.rankedWins + player.rankedLosses;
+        if (played < Player_1.PLACEMENT_GAMES) {
+            res.json({ ...player, placement: { played, total: Player_1.PLACEMENT_GAMES } });
+            return;
+        }
+        const rank = (await Player_1.Player.countDocuments({ elo: { $gt: player.elo }, ...Player_1.PLACED })) + 1;
         res.json({ ...player, rank });
     }
     catch (err) {

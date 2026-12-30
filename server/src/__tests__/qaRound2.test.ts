@@ -152,15 +152,15 @@ describe('C5: exclusão durante ranqueada (casos extras do QA)', () => {
     expect(await playerStatus(oId)).toBe(204);
   });
 
-  it('excluir outro id não afeta uma ranqueada em andamento: ELO aplicado normalmente', async () => {
+  it('excluir outro id não afeta uma ranqueada em andamento: ELO aplicado normalmente (K 64 da classificação)', async () => {
     const { x, o, xId, oId } = await rankedPair(['qa-bystander-x-01', 'qa-bystander-o-02']);
     expect((await request(serverAddress).delete('/api/player/qa-someone-else-99')).status).toBe(204);
     const elo = [once<{ newElo: number }>(x, 'elo_update'), once<{ newElo: number }>(o, 'elo_update')];
     await playXWins(x, o);
-    expect((await Promise.all(elo)).map((e) => e.newElo)).toEqual([1016, 984]);
+    expect((await Promise.all(elo)).map((e) => e.newElo)).toEqual([1032, 968]);
     const { Player } = await import('../models/Player');
-    expect(await Player.findOne({ playerId: xId }).lean()).toMatchObject({ elo: 1016, rankedWins: 1 });
-    expect(await Player.findOne({ playerId: oId }).lean()).toMatchObject({ elo: 984, rankedLosses: 1 });
+    expect(await Player.findOne({ playerId: xId }).lean()).toMatchObject({ elo: 1032, rankedWins: 1 });
+    expect(await Player.findOne({ playerId: oId }).lean()).toMatchObject({ elo: 968, rankedLosses: 1 });
   });
 
   it('excluir um id não tira da fila quem está na partida rápida nem na ranqueada com outro id', async () => {

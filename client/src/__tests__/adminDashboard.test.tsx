@@ -103,7 +103,7 @@ describe('Painel admin', () => {
     render(<AdminDashboard />);
     const row = (await screen.findAllByText('Partida rápida')).map((el) => el.closest('tr')).find(Boolean)!;
     const cells = within(row).getAllByRole('cell').map((c) => c.textContent);
-    expect(cells).toEqual(['Partida rápida', '10', '6 (60%)', '2 (20%)', '2 (20%)', '10s']);
+    expect(cells).toEqual(['Partida rápida', '10', '6 (60%)', '—', '2 (20%)', '2 (20%)', '10s']);
   });
 
   it('mostra o nome do país e o tempo de resposta por rota', async () => {

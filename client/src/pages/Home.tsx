@@ -129,10 +129,17 @@ export default function Home() {
               <p className="text-fg/60 text-xs mt-1">{t.home.elo}</p>
             </div>
             <div className="w-px h-8 bg-fg/10" />
-            <div>
-              <p className="text-2xl font-black tabular-nums">{stats.rank ? `#${stats.rank}` : '—'}</p>
-              <p className="text-fg/60 text-xs mt-1">{t.home.rank}</p>
-            </div>
+            {stats.placement ? (
+              <div>
+                <p className="text-2xl font-black tabular-nums">{stats.placement.played}/{stats.placement.total}</p>
+                <p className="text-fg/60 text-xs mt-1">{t.ranked.placement}</p>
+              </div>
+            ) : (
+              <div>
+                <p className="text-2xl font-black tabular-nums">{stats.rank ? `#${stats.rank}` : '—'}</p>
+                <p className="text-fg/60 text-xs mt-1">{t.home.rank}</p>
+              </div>
+            )}
             <div className="w-px h-8 bg-fg/10" />
             <div>
               <p className="text-2xl font-black text-win tabular-nums">{stats.rankedWins}</p>

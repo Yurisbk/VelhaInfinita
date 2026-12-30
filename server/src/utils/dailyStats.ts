@@ -3,7 +3,8 @@ import { DailyStat } from '../models/DailyStat';
 import { dayKey } from './day';
 
 type Queue = 'quickmatch' | 'ranked';
-export type SearchOutcome = 'instant' | 'matched' | 'timeout' | 'cancelled';
+/** bot: a ranked player in placement got the CPU after waiting with no opponent. */
+export type SearchOutcome = 'instant' | 'matched' | 'timeout' | 'cancelled' | 'bot';
 
 /** Closed set of counter names, so a DailyStat document never grows past a few dozen fields. */
 export type DailyCounter =
@@ -18,6 +19,7 @@ export type DailyCounter =
   | `mm_${Queue}_wait_count`
   | `rematches_${'online' | 'quickmatch' | 'ranked'}`
   | `elo_${'applied' | 'failed' | 'skipped'}`
+  | 'placement_completed'
   | 'http_5xx'
   | 'http_429';
 

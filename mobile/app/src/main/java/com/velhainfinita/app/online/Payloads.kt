@@ -4,7 +4,13 @@ import com.velhainfinita.app.data.ELO_DELTA_RANGE
 import com.velhainfinita.app.data.ELO_RANGE
 import com.velhainfinita.app.data.QUEUE_POSITION_RANGE
 import com.velhainfinita.app.data.intIn
+import com.velhainfinita.app.data.PlacementGame
+import com.velhainfinita.app.data.PlacementProgress
+import com.velhainfinita.app.data.difficultyOf
 import com.velhainfinita.app.data.isJsonNull
+import com.velhainfinita.app.data.parsePlacementGame
+import com.velhainfinita.app.data.parsePlacementProgress
+import com.velhainfinita.app.game.Difficulty
 import com.velhainfinita.app.data.playerOf
 import com.velhainfinita.app.game.GameState
 import com.velhainfinita.app.game.Player
@@ -14,9 +20,16 @@ import org.json.JSONObject
 
 // Parsers dos eventos do socket (M7.2). Recebem o 1º argumento cru do evento; null = descartar.
 
-data class EloChange(val newElo: Int, val delta: Int)
+/** [placement]: partidas de classificação feitas, já contando esta (ausente depois de classificado). */
+data class EloChange(val newElo: Int, val delta: Int, val placement: PlacementProgress? = null)
 
-data class GameStart(val symbol: Player, val opponentName: String)
+/** [opponentBot]: nível da CPU numa partida de classificação · [placement]: qual partida de classificação é esta. */
+data class GameStart(
+    val symbol: Player,
+    val opponentName: String,
+    val opponentBot: Difficulty? = null,
+    val placement: PlacementGame? = null,
+)
 
 /** [winner] null = o adversário saiu depois do fim (sem vitória por abandono). */
 data class OpponentLeftPayload(val winner: Player?)
@@ -54,14 +67,15 @@ fun parseGameState(arg: Any?): GameState? {
 fun parseGameStart(arg: Any?): GameStart? {
     val o = arg as? JSONObject ?: return null
     val symbol = playerOf(o.opt("symbol")) ?: return null
-    return GameStart(symbol, displayName(o.opt("opponentName")))
+    // Campos novos opcionais: valor estranho vira null, sem descartar o evento.
+    return GameStart(symbol, displayName(o.opt("opponentName")), difficultyOf(o.opt("opponentBot")), parsePlacementGame(o.opt("placement")))
 }
 
 fun parseEloChange(arg: Any?): EloChange? {
     val o = arg as? JSONObject ?: return null
     val newElo = intIn(o.opt("newElo"), ELO_RANGE) ?: return null
     val delta = intIn(o.opt("delta"), ELO_DELTA_RANGE) ?: return null
-    return EloChange(newElo, delta)
+    return EloChange(newElo, delta, parsePlacementProgress(o.opt("placement")))
 }
 
 fun parseOpponentLeft(arg: Any?): OpponentLeftPayload? {

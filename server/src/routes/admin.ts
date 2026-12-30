@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { register } from '../utils/metrics';
 import { GameRecord, DIFFICULTIES } from '../models/GameRecord';
-import { Player, PLAYED_RANKED } from '../models/Player';
+import { Player, PLAYED_RANKED, PLACED } from '../models/Player';
 import { DailyStat } from '../models/DailyStat';
 import { getRecentAccesses, getAccessSummary } from '../middleware/ipMiddleware';
 import { safeEqual } from '../utils/safeEqual';
@@ -165,6 +165,8 @@ async function mongoSnapshot(days: number) {
   const since24h = new Date(Date.now() - 24 * 3600 * 1000);
   const dayList = lastDays(days);
   const notAbandoned = { $ne: ['$abandoned', true] };
+  // Placement games against the CPU are ranked, but shown apart so they never pass for games between people.
+  const modeKey = { $cond: ['$vsBot', 'ranked_bot', '$mode'] };
 
   type ModeRow = { _id: string; count: number; abandoned: number; avgDuration: number | null; avgMoves: number | null };
   type GamesFacet = {
@@ -184,7 +186,7 @@ async function mongoSnapshot(days: number) {
   // Counts still waiting for the periodic flush would otherwise be missing from today.
   await flushDailyStats();
 
-  const [totalGames, gamesLast24h, [games], [players], recentGames, rankedPlayers, eloAgg, leaderboard, daily] =
+  const [totalGames, gamesLast24h, [games], [players], recentGames, rankedPlayers, playedRanked, eloAgg, leaderboard, daily] =
     await Promise.all([
       GameRecord.estimatedDocumentCount(),
       GameRecord.countDocuments({ createdAt: { $gte: since24h } }),
@@ -195,7 +197,7 @@ async function mongoSnapshot(days: number) {
             byMode: [
               {
                 $group: {
-                  _id: '$mode',
+                  _id: modeKey,
                   count: { $sum: 1 },
                   abandoned: { $sum: { $cond: ['$abandoned', 1, 0] } },
                   // Abandoned games stop early: averaging them in would hide how long a real game takes.
@@ -210,7 +212,7 @@ async function mongoSnapshot(days: number) {
                 $group: {
                   _id: {
                     day: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: METRICS_TZ } },
-                    mode: '$mode',
+                    mode: modeKey,
                   },
                   count: { $sum: 1 },
                 },
@@ -219,7 +221,7 @@ async function mongoSnapshot(days: number) {
             perHour: [{ $group: { _id: { $hour: { date: '$createdAt', timezone: METRICS_TZ } }, count: { $sum: 1 } } }],
             // Who wins between two people: abandonments say nothing about the first-move advantage, and the CPU skews it.
             winners: [
-              { $match: { abandoned: { $ne: true }, mode: { $ne: 'cpu' }, winner: { $in: ['X', 'O'] } } },
+              { $match: { abandoned: { $ne: true }, mode: { $ne: 'cpu' }, vsBot: { $ne: true }, winner: { $in: ['X', 'O'] } } },
               { $group: { _id: '$winner', count: { $sum: 1 } } },
             ],
             cpu: [
@@ -263,11 +265,12 @@ async function mongoSnapshot(days: number) {
       GameRecord.find()
         .sort({ createdAt: -1 })
         .limit(10)
-        .select('-_id mode winner durationSeconds moves abandoned difficulty createdAt')
+        .select('-_id mode winner durationSeconds moves abandoned difficulty vsBot createdAt')
         .lean(),
+      Player.countDocuments(PLACED),
       Player.countDocuments(PLAYED_RANKED),
-      Player.aggregate<{ avg: number }>([{ $match: PLAYED_RANKED }, { $group: { _id: null, avg: { $avg: '$elo' } } }]),
-      Player.find(PLAYED_RANKED).sort({ elo: -1 }).limit(10).select('-_id name elo rankedWins rankedLosses').lean(),
+      Player.aggregate<{ avg: number }>([{ $match: PLACED }, { $group: { _id: null, avg: { $avg: '$elo' } } }]),
+      Player.find(PLACED).sort({ elo: -1, rankedWins: -1 }).limit(10).select('-_id name elo rankedWins rankedLosses').lean(),
       DailyStat.find({ day: { $gte: dayList[0] } }).sort({ day: 1 }).select('-_id day c peakConnections').lean(),
     ]);
 
@@ -295,6 +298,8 @@ async function mongoSnapshot(days: number) {
     totalGames,
     gamesLast24h,
     rankedPlayers,
+    /** played ranked but not all placement games yet */
+    inPlacement: playedRanked - rankedPlayers,
     avgElo: eloAgg[0] ? Math.round(eloAgg[0].avg) : null,
     leaderboard,
     recentGames: recentGames.map((g) => ({ ...g, moves: undefined, moveCount: g.moves?.length ?? 0 })),

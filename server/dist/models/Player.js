@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Player = exports.PLAYED_RANKED = void 0;
+exports.Player = exports.PLACED = exports.PLACEMENT_GAMES = exports.PLAYED_RANKED = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
 const PlayerSchema = new mongoose_1.Schema({
     playerId: { type: String, required: true, unique: true, index: true },
@@ -48,5 +48,12 @@ PlayerSchema.index({ elo: -1, rankedWins: -1 });
 // shortcut: the leaderboard walks the elo index and skips unranked players (all at 1000) on the way; cheap while
 // almost every Player is ranked (they are created by ranked games). Add a partial index if unranked players pile up.
 exports.PLAYED_RANKED = { $or: [{ rankedWins: { $gt: 0 } }, { rankedLosses: { $gt: 0 } }] };
+/** Ranked games a new player plays (against people or, with nobody online, the CPU) before entering the ranking. */
+exports.PLACEMENT_GAMES = 5;
+/**
+ * Finished the placement games: only these players are in the leaderboard and have a position.
+ * $expr cannot use an index, but the leaderboard and the position still walk the elo index and only filter with it.
+ */
+exports.PLACED = { $expr: { $gte: [{ $add: ['$rankedWins', '$rankedLosses'] }, exports.PLACEMENT_GAMES] } };
 exports.Player = mongoose_1.default.model('Player', PlayerSchema);
 //# sourceMappingURL=Player.js.map

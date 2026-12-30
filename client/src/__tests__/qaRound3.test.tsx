@@ -223,7 +223,7 @@ describe('GET /api/player/:id sem perfil: 204, e 404 e 400 por robustez', () => 
     expect(await screen.findByText('1000')).toBeInTheDocument();
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes(`/api/player/${ID}`))).toBe(true));
     await new Promise((res) => setTimeout(res, 0));
-    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getByText('0/5')).toBeInTheDocument(); // no profile yet: placement game 1
     view.unmount();
 
     renderAt('/');

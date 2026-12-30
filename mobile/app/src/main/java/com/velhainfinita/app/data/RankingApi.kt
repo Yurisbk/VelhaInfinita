@@ -18,7 +18,15 @@ import java.io.IOException
 
 data class RankedPlayer(val name: String, val elo: Int, val wins: Int, val losses: Int)
 
-data class MyStats(val name: String, val elo: Int, val wins: Int, val losses: Int, val rank: Int)
+/** [rank] null = ainda em classificação ([placement] diz quantas partidas faltam). */
+data class MyStats(
+    val name: String,
+    val elo: Int,
+    val wins: Int,
+    val losses: Int,
+    val rank: Int?,
+    val placement: PlacementProgress? = null,
+)
 
 /** [stats] null = 204 (ou 404, por robustez): o jogador nunca jogou uma ranqueada ou foi excluído. */
 data class MyPosition(val stats: MyStats?)
@@ -50,8 +58,11 @@ fun parseLeaderboard(body: String): List<RankedPlayer>? {
 fun parseMyStats(body: String): MyStats? {
     val o = try { JSONObject(body) } catch (_: JSONException) { return null }
     val player = parseRankedPlayer(o) ?: return null
-    val rank = intIn(o.opt("rank"), RANK_RANGE) ?: return null
-    return MyStats(player.name, player.elo, player.wins, player.losses, rank)
+    // Em classificação o servidor manda placement e não manda rank; fora dela, rank é obrigatório.
+    val placement = parsePlacementProgress(o.opt("placement"))
+    val rank = intIn(o.opt("rank"), RANK_RANGE)
+    if (rank == null && placement == null) return null
+    return MyStats(player.name, player.elo, player.wins, player.losses, rank, placement)
 }
 
 class RankingApi(serverUrl: String, private val http: OkHttpClient) {

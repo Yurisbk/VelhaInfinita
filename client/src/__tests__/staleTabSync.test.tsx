@@ -202,7 +202,7 @@ describe('contrato novo: GET /api/player/:id → 204 sem perfil', () => {
     expect(await screen.findByText('1000')).toBeInTheDocument();
     await waitFor(() => expect(lookups()).toBe(1));
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getByText('0/5')).toBeInTheDocument(); // no profile yet: placement game 1
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });

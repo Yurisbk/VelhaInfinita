@@ -18,6 +18,8 @@ export default function RankedMatch() {
   const [me, setMe] = useState<PlayerStats | null>(null);
   const [leaderboard, setLeaderboard] = useState<PlayerStats[] | null>(null);
   const { phase } = match;
+  // No profile yet (never played ranked, or the lookup failed) means placement game 1.
+  const placement = me ? me.placement ?? null : { played: 0, total: 5 };
 
   // Refresh ranking whenever we are back on the setup screen (e.g. after a game), and again when the server
   // applies a result that arrives later (giving up mid-game: elo_update comes after the screen is back).
@@ -66,10 +68,17 @@ export default function RankedMatch() {
                 <p className="text-fg/60 text-xs mt-1">{t.ranked.yourElo}</p>
               </div>
               <div className="w-px h-8 bg-fg/10" />
-              <div>
-                <p className="text-2xl font-black tabular-nums">{me?.rank ? `#${me.rank}` : '—'}</p>
-                <p className="text-fg/60 text-xs mt-1">{t.ranked.position}</p>
-              </div>
+              {placement ? (
+                <div>
+                  <p className="text-2xl font-black tabular-nums">{placement.played}/{placement.total}</p>
+                  <p className="text-fg/60 text-xs mt-1">{t.ranked.placement}</p>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-2xl font-black tabular-nums">{me?.rank ? `#${me.rank}` : '—'}</p>
+                  <p className="text-fg/60 text-xs mt-1">{t.ranked.position}</p>
+                </div>
+              )}
               <div className="w-px h-8 bg-fg/10" />
               <div>
                 <p className="text-2xl font-black tabular-nums">
@@ -105,6 +114,7 @@ export default function RankedMatch() {
             queuePosition={match.queuePosition}
             onCancel={match.cancelSearch}
             spinnerClass="border-gold"
+            hint={placement ? t.ranked.botHint : undefined}
           />
         )}
 

@@ -1,9 +1,15 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PLAYER_ID_RE = exports.QUEUE_TIMEOUT_MS = void 0;
+exports.BOT_ELO = exports.PLAYER_ID_RE = exports.timings = void 0;
+exports.botLevelFor = botLevelFor;
 exports.forgetPlayerInMatches = forgetPlayerInMatches;
 exports.registerGameSocket = registerGameSocket;
+const mongoose_1 = __importDefault(require("mongoose"));
 const gameLogic_1 = require("../utils/gameLogic");
+const botMove_1 = require("../utils/botMove");
 const GameRecord_1 = require("../models/GameRecord");
 const Player_1 = require("../models/Player");
 const elo_1 = require("../utils/elo");
@@ -14,11 +20,26 @@ const rooms = new Map();
 /** Tracks which room a socket currently belongs to */
 const socketRoomMap = new Map();
 const queues = { quickmatch: [], ranked: [] };
-exports.QUEUE_TIMEOUT_MS = 60000;
+/** Waits and bot pacing; an object so tests can shorten them. */
+exports.timings = {
+    /** A search with no opponent ends here (placed ranked players and quick match). */
+    queueTimeoutMs: 60000,
+    /** A ranked player in placement plays the CPU after this long without an opponent. */
+    botFallbackMs: 15000,
+    /** The CPU "thinks" for a random time in this range, so its moves do not land instantly. */
+    botMoveMinMs: 500,
+    botMoveMaxMs: 1200,
+};
 const REMATCH_TIMEOUT_MS = 30000;
 exports.PLAYER_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
+const BOT_LEVELS = ['easy', 'medium', 'hard', 'insane'];
+/** Fixed ratings of the placement CPU; its own rating never changes. */
+exports.BOT_ELO = { easy: 800, medium: 1000, hard: 1200, insane: 1400 };
+const BOT_NAME = 'CPU';
 /** Per-socket queue timeout handles so the matching side can cancel them */
 const queueTimeouts = new Map();
+/** Sockets whose join_ranked_queue is still reading their record; leave_queue cancels it. */
+const pendingRankedJoins = new Set();
 /** ELO writes still running, by playerId, so a data deletion can wait for them. */
 const pendingElo = new Map();
 let ioRef;
@@ -84,6 +105,28 @@ function generateRoomCode() {
     }
     return rooms.has(code) ? generateRoomCode() : code;
 }
+/** Placement CPU level as a staircase: starts at medium, one level up per win and down per loss. */
+function botLevelFor(p) {
+    return BOT_LEVELS[Math.max(0, Math.min(BOT_LEVELS.length - 1, 1 + p.wins - p.losses))];
+}
+/**
+ * The player's placement record, read from the database (never trusted from the client).
+ * undefined = already placed, or unknown because the database is down: then they queue as usual and never meet a bot.
+ */
+async function placementOf(playerId) {
+    if (mongoose_1.default.connection.readyState !== 1)
+        return undefined;
+    try {
+        const doc = await Player_1.Player.findOne({ playerId }).select('rankedWins rankedLosses').lean();
+        const wins = doc?.rankedWins ?? 0;
+        const losses = doc?.rankedLosses ?? 0;
+        return wins + losses < Player_1.PLACEMENT_GAMES ? { played: wins + losses, wins, losses } : undefined;
+    }
+    catch (err) {
+        console.error(err);
+        return undefined;
+    }
+}
 function createRoom(code, players, mode) {
     const room = {
         code,
@@ -103,19 +146,64 @@ function cleanRoom(code) {
     if (!room)
         return;
     clearTimeout(room.rematchTimeout);
+    clearTimeout(room.botTimer);
     rooms.delete(code);
     metrics_1.activeGameRooms.dec();
 }
 function emitGameStart(io, room) {
     for (const p of room.players) {
-        const opponent = room.players.find((o) => o.socketId !== p.socketId);
-        io.to(p.socketId).emit('game_start', { symbol: p.symbol, opponentName: opponent?.name });
+        if (p.bot)
+            continue;
+        const opponent = room.players.find((o) => o !== p);
+        io.to(p.socketId).emit('game_start', {
+            symbol: p.symbol,
+            opponentName: opponent?.name,
+            ...(opponent?.bot ? { opponentBot: opponent.bot } : {}),
+            ...(p.placement ? { placement: { game: p.placement.played + 1, total: Player_1.PLACEMENT_GAMES } } : {}),
+        });
     }
     io.to(room.code).emit('game_update', room.state);
+    scheduleBotMove(io, room);
+}
+/** Applies a move of whoever's turn it is (person or CPU). false = invalid move, nothing changed. */
+function playMove(io, room, index) {
+    const newState = (0, gameLogic_1.applyMove)(room.state, index);
+    if (newState === room.state)
+        return false;
+    room.state = newState;
+    room.moves.push(index);
+    io.to(room.code).emit('game_update', newState);
+    if (newState.winner) {
+        room.rematchVotes = new Set();
+        recordFinishedGame(io, room, newState.winner, false);
+    }
+    else {
+        scheduleBotMove(io, room);
+    }
+    return true;
+}
+/** If it is the CPU's turn, it moves after a short "thinking" pause (hard/insane compute off the main thread). */
+function scheduleBotMove(io, room) {
+    const bot = room.players.find((p) => p.bot);
+    if (!bot?.bot || room.state.winner || room.state.currentPlayer !== bot.symbol)
+        return;
+    const state = room.state;
+    const { botMoveMinMs: min, botMoveMaxMs: max } = exports.timings;
+    const thinking = new Promise((resolve) => {
+        room.botTimer = setTimeout(resolve, min + Math.random() * (max - min));
+    });
+    void Promise.all([(0, botMove_1.botMove)(state, bot.bot), thinking])
+        .then(([move]) => {
+        // The player may have left (room closed, timer cleared) or the state moved on meanwhile.
+        if (rooms.get(room.code) === room && room.state === state)
+            playMove(io, room, move);
+    })
+        .catch(console.error);
 }
 function recordFinishedGame(io, room, winner, abandoned) {
     const { mode } = room;
     const durationSeconds = Math.round((Date.now() - room.startedAt) / 1000);
+    const bot = room.players.find((p) => p.bot)?.bot;
     metrics_1.gamesWonTotal.inc({ mode, winner });
     if (abandoned) {
         metrics_1.gamesAbandonedTotal.inc({ mode });
@@ -130,8 +218,17 @@ function recordFinishedGame(io, room, winner, abandoned) {
         moves: room.moves,
         durationSeconds,
         abandoned,
+        ...(bot ? { vsBot: true, difficulty: bot } : {}),
     }).catch(console.error);
     if (mode === 'ranked') {
+        // Moved on now, so a quick rematch already shows the next placement game (the ELO write is async).
+        for (const p of room.players) {
+            if (!p.placement)
+                continue;
+            const won = p.symbol === winner;
+            const next = { played: p.placement.played + 1, wins: p.placement.wins + (won ? 1 : 0), losses: p.placement.losses + (won ? 0 : 1) };
+            p.placement = next.played < Player_1.PLACEMENT_GAMES ? next : undefined;
+        }
         const ids = room.players.flatMap((p) => (p.playerId ? [p.playerId] : []));
         const update = updateRankedElo(io, room, winner).catch((err) => {
             trackElo('failed');
@@ -158,7 +255,7 @@ function handleLeaveRoom(io, socket, code) {
     const remaining = room.players.find((p) => p.socketId !== socket.id);
     const gameInProgress = room.players.length === 2 && room.state.winner === null;
     const winner = gameInProgress && remaining ? remaining.symbol : null;
-    if (remaining) {
+    if (remaining && !remaining.bot) {
         io.to(remaining.socketId).emit('opponent_left', { winner });
         io.sockets.sockets.get(remaining.socketId)?.leave(code);
         socketRoomMap.delete(remaining.socketId);
@@ -167,41 +264,73 @@ function handleLeaveRoom(io, socket, code) {
         recordFinishedGame(io, room, winner, true);
     cleanRoom(code);
 }
+const gamesOf = (doc) => doc.rankedWins + doc.rankedLosses;
+/**
+ * Ranked result. A player in placement (fewer than PLACEMENT_GAMES games before this one) moves with PLACEMENT_K;
+ * the CPU has a fixed rating (BOT_ELO) and K 0, so only the person's record changes.
+ */
 async function updateRankedElo(io, room, winnerSymbol) {
     const winnerPlayer = room.players.find((p) => p.symbol === winnerSymbol);
     const loserPlayer = room.players.find((p) => p.symbol !== winnerSymbol);
+    if (!winnerPlayer || !loserPlayer) {
+        trackElo('skipped');
+        return;
+    }
+    const humans = [winnerPlayer, loserPlayer].filter((p) => !p.bot);
     // Copied now: forgetPlayerInMatches may clear room.players[].playerId mid-update, and a filter
     // { playerId: undefined } would match any player.
-    const winnerId = winnerPlayer?.playerId;
-    const loserId = loserPlayer?.playerId;
-    if (!winnerPlayer || !loserPlayer || !winnerId || !loserId) {
+    const ids = humans.map((p) => p.playerId);
+    if (ids.some((id) => !id)) {
         trackElo('skipped');
         return;
     }
     // Players are created on their first ranked result (and their name refreshed).
-    const ensure = (playerId, name) => Player_1.Player.findOneAndUpdate({ playerId }, { $set: { name } }, { upsert: true, new: true, setDefaultsOnInsert: true });
-    const [winnerDoc, loserDoc] = await Promise.all([ensure(winnerId, winnerPlayer.name), ensure(loserId, loserPlayer.name)]);
-    const { winner: newWinnerElo, loser: newLoserElo } = (0, elo_1.calcElo)(winnerDoc.elo, loserDoc.elo);
-    await Promise.all([
-        Player_1.Player.updateOne({ playerId: winnerId }, { $set: { elo: newWinnerElo }, $inc: { rankedWins: 1 } }),
-        Player_1.Player.updateOne({ playerId: loserId }, { $set: { elo: newLoserElo }, $inc: { rankedLosses: 1 } }),
-    ]);
+    const docs = await Promise.all(humans.map((p, i) => Player_1.Player.findOneAndUpdate({ playerId: ids[i] }, { $set: { name: p.name } }, { upsert: true, new: true, setDefaultsOnInsert: true })));
+    const docOf = (p) => docs[humans.indexOf(p)];
+    const rating = (p) => (p.bot ? exports.BOT_ELO[p.bot] : docOf(p).elo);
+    const kOf = (p) => (p.bot ? 0 : gamesOf(docOf(p)) < Player_1.PLACEMENT_GAMES ? elo_1.PLACEMENT_K : elo_1.K);
+    const next = (0, elo_1.calcElo)(rating(winnerPlayer), rating(loserPlayer), kOf(winnerPlayer), kOf(loserPlayer));
+    const newElo = (p) => (p === winnerPlayer ? next.winner : next.loser);
+    await Promise.all(humans.map((p, i) => Player_1.Player.updateOne({ playerId: ids[i] }, { $set: { elo: newElo(p) }, $inc: p === winnerPlayer ? { rankedWins: 1 } : { rankedLosses: 1 } })));
     trackElo('applied');
-    io.to(winnerPlayer.socketId).emit('elo_update', { newElo: newWinnerElo, delta: newWinnerElo - winnerDoc.elo });
-    io.to(loserPlayer.socketId).emit('elo_update', { newElo: newLoserElo, delta: newLoserElo - loserDoc.elo });
+    for (const p of humans) {
+        const played = gamesOf(docOf(p)) + 1;
+        if (played === Player_1.PLACEMENT_GAMES)
+            (0, dailyStats_1.countDaily)('placement_completed');
+        io.to(p.socketId).emit('elo_update', {
+            newElo: newElo(p),
+            delta: newElo(p) - docOf(p).elo,
+            ...(played <= Player_1.PLACEMENT_GAMES ? { placement: { played, total: Player_1.PLACEMENT_GAMES } } : {}),
+        });
+    }
+}
+function joinRoomSockets(io, room) {
+    for (const p of room.players) {
+        if (p.bot)
+            continue;
+        io.sockets.sockets.get(p.socketId)?.join(room.code);
+        socketRoomMap.set(p.socketId, room.code);
+    }
 }
 function createMatchedRoom(io, opponent, joiner, mode) {
     const [symOpponent, symJoiner] = resolveSymbols(opponent.preferredSymbol, joiner.preferredSymbol);
+    const room = createRoom(generateRoomCode(), [
+        { socketId: opponent.socketId, symbol: symOpponent, name: opponent.name, playerId: opponent.playerId, placement: opponent.placement },
+        { socketId: joiner.socketId, symbol: symJoiner, name: joiner.name, playerId: joiner.playerId, placement: joiner.placement },
+    ], mode);
+    joinRoomSockets(io, room);
+    metrics_1.gamesStartedTotal.inc({ mode });
+    emitGameStart(io, room);
+}
+/** Nobody showed up for a player in placement: they play the CPU, at the level of their placement so far. */
+function createBotRoom(io, entry, placement) {
     const code = generateRoomCode();
     const room = createRoom(code, [
-        { socketId: opponent.socketId, symbol: symOpponent, name: opponent.name, playerId: opponent.playerId },
-        { socketId: joiner.socketId, symbol: symJoiner, name: joiner.name, playerId: joiner.playerId },
-    ], mode);
-    for (const p of room.players) {
-        io.sockets.sockets.get(p.socketId)?.join(code);
-        socketRoomMap.set(p.socketId, code);
-    }
-    metrics_1.gamesStartedTotal.inc({ mode });
+        { socketId: entry.socketId, symbol: entry.preferredSymbol, name: entry.name, playerId: entry.playerId, placement },
+        { socketId: `bot:${code}`, symbol: entry.preferredSymbol === 'X' ? 'O' : 'X', name: BOT_NAME, bot: botLevelFor(placement) },
+    ], 'ranked');
+    joinRoomSockets(io, room);
+    metrics_1.gamesStartedTotal.inc({ mode: 'ranked' });
     emitGameStart(io, room);
 }
 function joinQueue(socket, io, queueName, entry) {
@@ -231,13 +360,21 @@ function joinQueue(socket, io, queueName, entry) {
     queue.push(entry);
     updateQueueGauges();
     socket.emit('queue_joined', { position: queue.length });
+    // Only a ranked player in placement ever meets the CPU; everyone else waits for a person until the timeout.
+    const { placement } = entry;
     const timeout = setTimeout(() => {
         queueTimeouts.delete(socket.id);
-        if (removeFromQueues(socket.id)) {
+        if (!removeFromQueues(socket.id))
+            return;
+        if (placement) {
+            trackSearch(queueName, 'bot');
+            createBotRoom(io, entry, placement);
+        }
+        else {
             trackSearch(queueName, 'timeout');
             socket.emit('queue_timeout');
         }
-    }, exports.QUEUE_TIMEOUT_MS);
+    }, placement ? exports.timings.botFallbackMs : exports.timings.queueTimeoutMs);
     queueTimeouts.set(socket.id, timeout);
 }
 const RATE_WINDOW_MS = 5000;
@@ -353,18 +490,8 @@ function registerGameSocket(io) {
                 socket.emit('error', 'Não é sua vez.');
                 return;
             }
-            const newState = (0, gameLogic_1.applyMove)(room.state, index);
-            if (newState === room.state) {
+            if (!playMove(io, room, index))
                 socket.emit('error', 'Movimento inválido.');
-                return;
-            }
-            room.state = newState;
-            room.moves.push(index);
-            io.to(currentRoom).emit('game_update', newState);
-            if (newState.winner) {
-                room.rematchVotes = new Set();
-                recordFinishedGame(io, room, newState.winner, false);
-            }
         });
         socket.on('request_rematch', () => {
             const currentRoom = socketRoomMap.get(socket.id);
@@ -373,6 +500,11 @@ function registerGameSocket(io) {
             const room = rooms.get(currentRoom);
             if (!room || !room.state.winner || room.players.length < 2)
                 return;
+            // A placement game against the CPU is a single game: the next one goes back to the queue (maybe a person).
+            if (room.players.some((p) => p.bot)) {
+                socket.emit('rematch_expired');
+                return;
+            }
             if (room.rematchVotes.has(socket.id))
                 return;
             room.rematchVotes.add(socket.id);
@@ -408,21 +540,30 @@ function registerGameSocket(io) {
                 joinedAt: Date.now(),
             });
         });
-        socket.on('join_ranked_queue', (payload) => {
+        socket.on('join_ranked_queue', async (payload) => {
             const { name, symbol, playerId } = asObject(payload);
             if (typeof playerId !== 'string' || !exports.PLAYER_ID_RE.test(playerId)) {
                 socket.emit('error', 'Identificador de jogador inválido. Recarregue a página.');
                 return;
             }
+            if (pendingRankedJoins.has(socket.id))
+                return;
+            pendingRankedJoins.add(socket.id);
+            const placement = await placementOf(playerId);
+            // Cancelled (leave_queue) or disconnected while the record was being read.
+            if (!pendingRankedJoins.delete(socket.id) || !socket.connected)
+                return;
             joinQueue(socket, io, 'ranked', {
                 socketId: socket.id,
                 name: (0, sanitizeName_1.sanitizeName)(name, 'Jogador'),
                 preferredSymbol: cleanSymbol(symbol),
                 playerId,
                 joinedAt: Date.now(),
+                placement,
             });
         });
         socket.on('leave_queue', () => {
+            pendingRankedJoins.delete(socket.id);
             const q = removeFromQueues(socket.id);
             if (!q)
                 return;
@@ -435,6 +576,7 @@ function registerGameSocket(io) {
                 handleLeaveRoom(io, socket, currentRoom);
         });
         socket.on('disconnect', () => {
+            pendingRankedJoins.delete(socket.id);
             const q = removeFromQueues(socket.id);
             if (q)
                 trackSearch(q, 'cancelled');

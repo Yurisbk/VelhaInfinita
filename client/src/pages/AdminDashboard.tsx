@@ -73,6 +73,8 @@ interface MongoData {
   gamesLast24h: number;
   recentGames: RecentGame[];
   rankedPlayers: number;
+  /** Played ranked but not all placement games yet (missing on older servers) */
+  inPlacement?: number;
   avgElo: number | null;
   leaderboard: LeaderRow[];
   /** Missing while the server still runs the version without periods. */
@@ -118,6 +120,7 @@ const MODE_LABEL: Record<string, string> = {
   online: 'Online amigo',
   quickmatch: 'Partida rápida',
   ranked: 'Ranqueado',
+  ranked_bot: 'Classificação vs CPU',
 };
 const DIFF_LABEL: Record<string, string> = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil', insane: 'Insano' };
 const QUEUE_LABEL: Record<string, string> = { quickmatch: 'Partida rápida', ranked: 'Ranqueado' };
@@ -383,18 +386,20 @@ function PeriodSections({ per, m }: { per: PeriodData; m: MongoData }) {
         <div className="card">
           <CardTitle>Filas</CardTitle>
           <Table
-            head={['Fila', 'Buscas', 'Pareadas', 'Desistiram', 'Sem oponente', 'Espera média']}
+            head={['Fila', 'Buscas', 'Pareadas', 'Contra a CPU', 'Desistiram', 'Sem oponente', 'Espera média']}
             rows={['quickmatch', 'ranked'].map((q) => {
               const instant = n(`mm_${q}_instant`);
               const matched = n(`mm_${q}_matched`);
               const cancelled = n(`mm_${q}_cancelled`);
               const timeout = n(`mm_${q}_timeout`);
-              const searches = instant + matched + cancelled + timeout;
+              const bot = n(`mm_${q}_bot`);
+              const searches = instant + matched + cancelled + timeout + bot;
               const waits = n(`mm_${q}_wait_count`);
               return [
                 QUEUE_LABEL[q],
                 searches,
                 `${instant + matched} (${pct(instant + matched, searches)})`,
+                q === 'ranked' ? `${bot} (${pct(bot, searches)})` : '—',
                 `${cancelled} (${pct(cancelled, searches)})`,
                 `${timeout} (${pct(timeout, searches)})`,
                 waits ? formatDuration(n(`mm_${q}_wait_sum`) / waits) : '—',
@@ -403,7 +408,8 @@ function PeriodSections({ per, m }: { per: PeriodData; m: MongoData }) {
           />
           <p className="text-fg/60 text-xs mt-3">
             Cada busca é um jogador entrando na fila. A espera média é de quem esperou até achar alguém; quem já encontrou
-            alguém esperando é pareado na hora. Muitos “sem oponente” = pouca gente online ao mesmo tempo.
+            alguém esperando é pareado na hora. “Contra a CPU” = jogador em classificação que esperou 15 s sem ninguém.
+            Muitos “sem oponente” = pouca gente online ao mesmo tempo.
           </p>
         </div>
 
@@ -443,9 +449,11 @@ function PeriodSections({ per, m }: { per: PeriodData; m: MongoData }) {
       </Section>
 
       <Section title="Ranking">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatCard label="Jogadores ranqueados" value={m.rankedPlayers} sub="desde o início" />
-          <StatCard label="ELO médio" value={m.avgElo ?? '—'} sub="começa em 1000" />
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+          <StatCard label="Jogadores ranqueados" value={m.rankedPlayers} sub="classificados (5+ partidas)" />
+          <StatCard label="Em classificação" value={m.inPlacement ?? '—'} sub="jogaram de 1 a 4 ranqueadas" />
+          <StatCard label="Classificações concluídas" value={n('placement_completed')} sub={periodHint} />
+          <StatCard label="ELO médio" value={m.avgElo ?? '—'} sub="dos classificados · começa em 1000" />
           <StatCard label="Resultados aplicados" value={n('elo_applied')} sub={periodHint} />
           <StatCard
             label="Falhas de ELO"

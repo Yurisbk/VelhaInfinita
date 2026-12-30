@@ -80,7 +80,8 @@ dos cliques e aponta para as seções deste arquivo.
 > • Contra a CPU, em quatro níveis: Fácil, Médio, Difícil e Insano. Também funciona offline.
 > • Online com um amigo: crie uma sala e compartilhe o código de 4 letras.
 > • Partida rápida: encontre alguém para jogar na hora.
-> • Ranqueada: ganhe ELO e suba no ranking. Jogue contra quem está no app ou no site.
+> • Ranqueada: ganhe ELO e suba no ranking. Jogue contra quem está no app ou no site. As 5 primeiras partidas são de
+>   classificação: se não houver ninguém online, você joga contra a CPU, num nível que acompanha seus resultados.
 > • A peça que vai sumir fica destacada, para você planejar a próxima jogada.
 >
 > Sem cadastro: você escolhe um apelido e começa a jogar. O app tem anúncios não personalizados, e uma compra única,

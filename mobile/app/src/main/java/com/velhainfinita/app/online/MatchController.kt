@@ -1,6 +1,8 @@
 package com.velhainfinita.app.online
 
 import com.velhainfinita.app.AppLog
+import com.velhainfinita.app.data.PlacementGame
+import com.velhainfinita.app.game.Difficulty
 import com.velhainfinita.app.game.GameState
 import com.velhainfinita.app.game.Player
 import com.velhainfinita.app.game.createInitialState
@@ -39,6 +41,10 @@ data class MatchState(
     val phase: MatchPhase = MatchPhase.IDLE,
     val mySymbol: Player? = null,
     val opponentName: String = "",
+    /** Nível da CPU, quando o adversário é ela (partida de classificação). */
+    val opponentBot: Difficulty? = null,
+    /** Partida de classificação em jogo, se for uma. */
+    val placement: PlacementGame? = null,
     val game: GameState = createInitialState(),
     val roomCode: String = "",
     val queuePosition: Int = 1,
@@ -125,6 +131,8 @@ class MatchController(private val transport: MatchTransport, private val scope: 
         phase = MatchPhase.IDLE,
         mySymbol = null,
         opponentName = "",
+        opponentBot = null,
+        placement = null,
         game = createInitialState(),
         roomCode = "",
         rematch = RematchState.IDLE,
@@ -173,6 +181,8 @@ class MatchController(private val transport: MatchTransport, private val scope: 
                     it.copy(
                         mySymbol = start.symbol,
                         opponentName = start.opponentName,
+                        opponentBot = start.opponentBot,
+                        placement = start.placement,
                         game = createInitialState(),
                         rematch = RematchState.IDLE,
                         opponentLeft = null,

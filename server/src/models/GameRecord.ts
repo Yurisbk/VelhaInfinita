@@ -16,6 +16,8 @@ export interface IGameRecord extends Document {
   difficulty?: Difficulty;
   /** CPU mode only: whether the human beat the CPU */
   humanWon?: boolean;
+  /** Ranked placement game against the CPU (difficulty is the bot's level) */
+  vsBot?: boolean;
   createdAt: Date;
 }
 
@@ -28,6 +30,7 @@ const gameRecordSchema = new Schema<IGameRecord>(
     abandoned: { type: Boolean, default: false },
     difficulty: { type: String, enum: DIFFICULTIES },
     humanWon: { type: Boolean },
+    vsBot: { type: Boolean },
   },
   { timestamps: true },
 );

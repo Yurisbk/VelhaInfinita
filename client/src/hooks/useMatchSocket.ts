@@ -14,6 +14,22 @@ export type OpponentLeft = 'abandoned' | 'left' | null;
 export interface EloChange {
   newElo: number;
   delta: number;
+  /** Placement games played so far, after this one (absent once placed) */
+  placement?: { played: number; total: number };
+}
+
+export type BotLevel = 'easy' | 'medium' | 'hard' | 'insane';
+const BOT_LEVELS: readonly string[] = ['easy', 'medium', 'hard', 'insane'];
+
+/** Placement game being played: `game` of `total`. */
+export interface PlacementGame {
+  game: number;
+  total: number;
+}
+
+function placementGameOf(value: unknown): PlacementGame | null {
+  const p = value as Partial<PlacementGame> | null;
+  return p && Number.isInteger(p.game) && Number.isInteger(p.total) ? { game: p.game!, total: p.total! } : null;
 }
 
 /**
@@ -42,6 +58,9 @@ export function useMatchSocket() {
   const [phase, setPhaseState] = useState<MatchPhase>('idle');
   const [mySymbol, setMySymbol] = useState<Symbol | null>(null);
   const [opponentName, setOpponentName] = useState('');
+  /** Set when the opponent is the CPU of a ranked placement game. */
+  const [opponentBot, setOpponentBot] = useState<BotLevel | null>(null);
+  const [placement, setPlacement] = useState<PlacementGame | null>(null);
   const [gameState, setGameState] = useState<GameState>(createInitialState);
   const [roomCode, setRoomCode] = useState('');
   const [queuePosition, setQueuePosition] = useState(1);
@@ -61,6 +80,8 @@ export function useMatchSocket() {
     setPhase('idle');
     setMySymbol(null);
     setOpponentName('');
+    setOpponentBot(null);
+    setPlacement(null);
     setGameState(createInitialState());
     setRoomCode('');
     setRematchState('idle');
@@ -96,9 +117,11 @@ export function useMatchSocket() {
     });
     s.on('queue_left', () => setPhase('idle'));
 
-    s.on('game_start', ({ symbol, opponentName: name }: { symbol: Symbol; opponentName?: string }) => {
-      setMySymbol(symbol);
-      setOpponentName(name ?? '');
+    s.on('game_start', (data: { symbol: Symbol; opponentName?: string; opponentBot?: unknown; placement?: unknown }) => {
+      setMySymbol(data.symbol);
+      setOpponentName(data.opponentName ?? '');
+      setOpponentBot(typeof data.opponentBot === 'string' && BOT_LEVELS.includes(data.opponentBot) ? (data.opponentBot as BotLevel) : null);
+      setPlacement(placementGameOf(data.placement));
       setGameState(createInitialState());
       setRematchState('idle');
       setOpponentLeft(null);
@@ -223,6 +246,8 @@ export function useMatchSocket() {
     phase,
     mySymbol,
     opponentName,
+    opponentBot,
+    placement,
     gameState,
     roomCode,
     queuePosition,

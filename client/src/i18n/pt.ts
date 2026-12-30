@@ -111,7 +111,16 @@ export const pt = {
     winLoss: 'V / D',
     search: 'Procurar partida ranqueada',
     top10: 'Top 10',
-    rules: 'Vitória ganha e derrota perde ELO (K=32). Abandonar conta como derrota.',
+    rules:
+      'As 5 primeiras partidas são de classificação e valem o dobro de ELO; sem ninguém online, você joga contra a CPU. ' +
+      'Depois, só contra pessoas: vitória ganha e derrota perde ELO (K=32). Abandonar conta como derrota.',
+    placement: 'Classificação',
+    placementGame: (game: number, total: number) => `Partida de classificação ${game} de ${total}`,
+    vsBotNotice: 'Ninguém online agora: esta partida de classificação é contra a CPU.',
+    botHint: 'Se ninguém aparecer em 15 segundos, você joga contra a CPU.',
+    placementProgress: (played: number, total: number) => `Classificação: ${played} de ${total}`,
+    placementDone: 'Classificação concluída! Você entrou no ranking.',
+    botName: (level: string) => `CPU · ${level}`,
     searching: 'Procurando oponente ranqueado…',
     loading: 'Carregando ranking…',
     empty: 'Ninguém no ranking ainda — seja o primeiro!',

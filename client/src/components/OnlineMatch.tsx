@@ -36,9 +36,11 @@ interface SearchingCardProps {
   queuePosition: number;
   onCancel: () => void;
   spinnerClass?: string;
+  /** Replaces the "expires in 60 s" line (e.g. placement: the CPU comes in after 15 s) */
+  hint?: string;
 }
 
-export function SearchingCard({ title, queuePosition, onCancel, spinnerClass = 'border-primary' }: SearchingCardProps) {
+export function SearchingCard({ title, queuePosition, onCancel, spinnerClass = 'border-primary', hint }: SearchingCardProps) {
   const { t } = useI18n();
   return (
     <m.div
@@ -58,7 +60,7 @@ export function SearchingCard({ title, queuePosition, onCancel, spinnerClass = '
         </div>
         <p className="text-lg font-bold">{title}</p>
         <p className="text-fg/60 text-sm">{t.match.queuePosition(queuePosition)}</p>
-        <p className="text-fg/60 text-xs">{t.match.expires}</p>
+        <p className="text-fg/60 text-xs">{hint ?? t.match.expires}</p>
       </div>
       <button onClick={onCancel} className="btn-ghost w-full text-sm">
         {t.common.cancel}
@@ -83,8 +85,10 @@ export default function OnlineMatch({
   onExit,
 }: OnlineMatchProps) {
   const { t } = useI18n();
-  const { phase, mySymbol, opponentName, gameState, isMyTurn, rematchState, opponentLeft, eloChange } = match;
-  const opponent = opponentName || t.common.opponent;
+  const { phase, mySymbol, opponentName, opponentBot, placement, gameState, isMyTurn, rematchState, opponentLeft, eloChange } = match;
+  const opponent = opponentBot ? t.ranked.botName(t.cpu.levels[opponentBot]) : opponentName || t.common.opponent;
+  // No rematch with the CPU: the next placement game goes back to the queue, where a person may be waiting.
+  const canRematch = !opponentLeft && !opponentBot;
   const labels = {
     X: mySymbol === 'X' ? `${myName} (X)` : `${opponent} (X)`,
     O: mySymbol === 'O' ? `${myName} (O)` : `${opponent} (O)`,
@@ -112,6 +116,13 @@ export default function OnlineMatch({
         <span className="text-fg/60 truncate max-w-full">{t.common.vs} {opponent}</span>
       </div>
 
+      {placement && (
+        <div className="rounded-xl bg-yellow-500/15 px-3 py-2 text-center text-sm">
+          <p className="font-semibold text-gold">{t.ranked.placementGame(placement.game, placement.total)}</p>
+          {opponentBot && <p className="text-fg/70 text-xs mt-1">{t.ranked.vsBotNotice}</p>}
+        </div>
+      )}
+
       <GameStatus state={gameState} playerLabel={labels} />
 
       <Board state={gameState} onMove={match.move} disabled={!isMyTurn} />
@@ -130,18 +141,25 @@ export default function OnlineMatch({
                 ELO: {eloChange.newElo} ({eloChange.delta >= 0 ? '+' : ''}{eloChange.delta})
               </p>
             )}
+            {eloChange?.placement && (
+              <p className="text-gold text-sm font-semibold">
+                {eloChange.placement.played >= eloChange.placement.total
+                  ? t.ranked.placementDone
+                  : t.ranked.placementProgress(eloChange.placement.played, eloChange.placement.total)}
+              </p>
+            )}
 
-            {!opponentLeft && rematchState === 'idle' && (
+            {canRematch && rematchState === 'idle' && (
               <button onClick={match.requestRematch} className="btn-primary w-full">
                 {t.match.rematch}
               </button>
             )}
-            {!opponentLeft && rematchState === 'waiting' && (
+            {canRematch && rematchState === 'waiting' && (
               <p className="text-fg/60 text-sm animate-pulse py-3">
                 {t.match.waitingRematch}
               </p>
             )}
-            {!opponentLeft && rematchState === 'opponent_wants' && (
+            {canRematch && rematchState === 'opponent_wants' && (
               <>
                 <p className="text-gold text-sm font-semibold">{t.match.opponentWantsRematch}</p>
                 <button onClick={match.requestRematch} className="btn-primary w-full">
@@ -149,7 +167,7 @@ export default function OnlineMatch({
                 </button>
               </>
             )}
-            {!opponentLeft && (
+            {canRematch && (
               <p className="text-fg/60 text-xs">{t.match.rematchSwap}</p>
             )}
           </m.div>

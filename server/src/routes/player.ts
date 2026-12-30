@@ -1,17 +1,17 @@
 import { Router, Request, Response } from 'express';
-import { Player, PLAYED_RANKED } from '../models/Player';
+import { Player, PLACED, PLACEMENT_GAMES } from '../models/Player';
 import { forgetPlayerInMatches, PLAYER_ID_RE } from '../sockets/gameSocket';
 
 const router = Router();
 
 /**
  * GET /api/player/leaderboard
- * Top players by ELO (only players with at least one ranked game).
+ * Top players by ELO (only players who finished the placement games).
  * Declared before /:id so "leaderboard" is not treated as an id.
  */
 router.get('/leaderboard', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const players = await Player.find(PLAYED_RANKED)
+    const players = await Player.find(PLACED)
       .sort({ elo: -1, rankedWins: -1 })
       .limit(10)
       .select('-_id name elo rankedWins rankedLosses')
@@ -25,7 +25,7 @@ router.get('/leaderboard', async (_req: Request, res: Response): Promise<void> =
 
 /**
  * GET /api/player/:id
- * Returns public player stats (elo, name, wins, losses).
+ * Returns public player stats (elo, name, wins, losses). In placement there is no rank yet, only `placement`.
  * 204 for a valid id with no profile: never played ranked, or deleted (indistinguishable on purpose).
  */
 router.get('/:id', async (req: Request, res: Response): Promise<void> => {
@@ -41,7 +41,12 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
       res.status(204).end();
       return;
     }
-    const rank = (await Player.countDocuments({ elo: { $gt: player.elo }, ...PLAYED_RANKED })) + 1;
+    const played = player.rankedWins + player.rankedLosses;
+    if (played < PLACEMENT_GAMES) {
+      res.json({ ...player, placement: { played, total: PLACEMENT_GAMES } });
+      return;
+    }
+    const rank = (await Player.countDocuments({ elo: { $gt: player.elo }, ...PLACED })) + 1;
     res.json({ ...player, rank });
   } catch (err) {
     console.error(err);

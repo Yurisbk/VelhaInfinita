@@ -109,7 +109,16 @@ export const en: Messages = {
     winLoss: 'W / L',
     search: 'Find a ranked match',
     top10: 'Top 10',
-    rules: 'A win earns and a loss costs ELO (K=32). Leaving counts as a loss.',
+    rules:
+      'Your first 5 games are placement games and move your ELO twice as fast; with nobody online you play the CPU. ' +
+      'After that, only people: a win earns and a loss costs ELO (K=32). Leaving counts as a loss.',
+    placement: 'Placement',
+    placementGame: (game: number, total: number) => `Placement game ${game} of ${total}`,
+    vsBotNotice: 'Nobody is online right now: this placement game is against the CPU.',
+    botHint: 'If nobody shows up within 15 seconds, you play the CPU.',
+    placementProgress: (played: number, total: number) => `Placement: ${played} of ${total}`,
+    placementDone: 'Placement complete! You are on the leaderboard.',
+    botName: (level: string) => `CPU · ${level}`,
     searching: 'Looking for a ranked opponent…',
     loading: 'Loading leaderboard…',
     empty: 'No one on the leaderboard yet — be the first!',

@@ -1,9 +1,11 @@
 package com.velhainfinita.app.ui
 
+import androidx.annotation.StringRes
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +52,7 @@ import androidx.lifecycle.viewModelScope
 import com.velhainfinita.app.AppContainer
 import com.velhainfinita.app.R
 import com.velhainfinita.app.game.Player
+import com.velhainfinita.app.game.Difficulty
 import com.velhainfinita.app.online.ConnectionStatus
 import com.velhainfinita.app.online.MatchController
 import com.velhainfinita.app.online.MatchError
@@ -136,6 +139,9 @@ fun OnlineScreen(mode: OnlineMode, vm: OnlineViewModel, rankingVm: RankingViewMo
             OnlineMode.RANKED -> R.string.ranked_title
         },
     )
+    // Sem perfil ou com classificação pendente: a busca avisa que a CPU entra depois de 15 s.
+    val mine = rankingVm?.mine?.collectAsStateWithLifecycle()?.value
+    val inPlacement = ranked && ((mine as? Load.Ready)?.value?.stats?.let { it.placement != null } ?: true)
     // Banner só no lobby antes da partida (decisão 3); nunca na busca, na sala ou no tabuleiro.
     val lobby = s.connection == ConnectionStatus.CONNECTED && s.phase == MatchPhase.IDLE
     Screen(title, footer = if (lobby) ({ AdFooter() }) else null) {
@@ -147,7 +153,7 @@ fun OnlineScreen(mode: OnlineMode, vm: OnlineViewModel, rankingVm: RankingViewMo
                 MatchPhase.IDLE ->
                     if (mode == OnlineMode.FRIEND) FriendLobby(vm, nickname, onExit)
                     else SearchLobby(mode, vm, nickname, rankingVm, onExit)
-                MatchPhase.SEARCHING -> SearchingCard(ranked, s.queuePosition, vm.match::cancelSearch)
+                MatchPhase.SEARCHING -> SearchingCard(ranked, s.queuePosition, vm.match::cancelSearch, botHint = inPlacement)
                 MatchPhase.WAITING -> WaitingRoom(s.roomCode, vm.match::leave)
                 MatchPhase.PLAYING, MatchPhase.ENDED -> MatchCard(s, nickname, ranked, vm, onGiveUp = { confirmLeave = true })
             }
@@ -268,7 +274,7 @@ private fun SearchLobby(mode: OnlineMode, vm: OnlineViewModel, nickname: String,
 }
 
 @Composable
-private fun SearchingCard(ranked: Boolean, position: Int, onCancel: () -> Unit) {
+private fun SearchingCard(ranked: Boolean, position: Int, onCancel: () -> Unit, botHint: Boolean = false) {
     VelhaCard {
         CircularProgressIndicator(Modifier.size(56.dp), color = if (ranked) VelhaColors.Elo else VelhaColors.Primary)
         Text(
@@ -278,7 +284,7 @@ private fun SearchingCard(ranked: Boolean, position: Int, onCancel: () -> Unit) 
             textAlign = TextAlign.Center,
         )
         MutedText(stringResource(R.string.queue_position, position), color = VelhaColors.Muted)
-        MutedText(stringResource(R.string.queue_expires))
+        MutedText(stringResource(if (botHint) R.string.queue_bot_hint else R.string.queue_expires))
         LeaveAppWarning()
         GhostButton(stringResource(R.string.cancel), onCancel)
     }
@@ -319,7 +325,8 @@ private fun WaitingRoom(code: String, onCancel: () -> Unit) {
 @Composable
 private fun MatchCard(s: MatchState, nickname: String, ranked: Boolean, vm: OnlineViewModel, onGiveUp: () -> Unit) {
     val me = s.mySymbol ?: return
-    val opponent = s.opponentName.ifEmpty { FALLBACK_NAME }
+    val opponent = s.opponentBot?.let { stringResource(R.string.bot_name, stringResource(it.labelRes())) }
+        ?: s.opponentName.ifEmpty { FALLBACK_NAME }
     val myLabel = stringResource(R.string.label_with_symbol, nickname, me.name)
     val opponentLabel = stringResource(R.string.label_with_symbol, opponent, me.other.name)
     val accent = if (ranked) VelhaColors.Elo else VelhaColors.Primary
@@ -342,6 +349,15 @@ private fun MatchCard(s: MatchState, nickname: String, ranked: Boolean, vm: Onli
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 8.dp),
             )
+        }
+        s.placement?.let { p ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(VelhaColors.Elo.copy(alpha = 0.15f)).padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(R.string.placement_game, p.game, p.total), color = VelhaColors.Elo, fontWeight = FontWeight.SemiBold)
+                if (s.opponentBot != null) MutedText(stringResource(R.string.vs_bot_notice), color = VelhaColors.Muted)
+            }
         }
         GameStatusView(
             s.game,
@@ -372,8 +388,18 @@ private fun EndedSection(s: MatchState, vm: OnlineViewModel) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        elo.placement?.let { p ->
+            Text(
+                if (p.played >= p.total) stringResource(R.string.placement_done)
+                else stringResource(R.string.placement_progress, p.played, p.total),
+                color = VelhaColors.Elo,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
-    if (s.opponentLeft != null) return
+    // Sem revanche contra a CPU: a próxima partida de classificação volta para a fila, onde pode haver alguém.
+    if (s.opponentLeft != null || s.opponentBot != null) return
     when (s.rematch) {
         RematchState.IDLE -> PrimaryButton(stringResource(R.string.rematch), vm.match::requestRematch)
         RematchState.WAITING -> MutedText(stringResource(R.string.rematch_waiting), Modifier.height(48.dp), VelhaColors.Muted)
@@ -383,4 +409,12 @@ private fun EndedSection(s: MatchState, vm: OnlineViewModel) {
         }
     }
     MutedText(stringResource(R.string.rematch_hint))
+}
+
+@StringRes
+private fun Difficulty.labelRes(): Int = when (this) {
+    Difficulty.EASY -> R.string.difficulty_easy
+    Difficulty.MEDIUM -> R.string.difficulty_medium
+    Difficulty.HARD -> R.string.difficulty_hard
+    Difficulty.INSANE -> R.string.difficulty_insane
 }

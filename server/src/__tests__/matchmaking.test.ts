@@ -97,7 +97,13 @@ async function playXWins(x: ClientSocket, o: ClientSocket): Promise<State> {
 }
 
 describe('Ranked mode', () => {
-  it('applies ELO to both players and exposes it via the player API and leaderboard', async () => {
+  it('applies ELO to both placed players and exposes it via the player API and leaderboard', async () => {
+    // Already past the 5 placement games, so the regular K 32 applies.
+    const { Player } = await import('../models/Player');
+    await Player.create([
+      { playerId: 'ranked-win-0001', name: 'W', elo: 1000, rankedWins: 3, rankedLosses: 2 },
+      { playerId: 'ranked-lose-0002', name: 'L', elo: 1000, rankedWins: 2, rankedLosses: 3 },
+    ]);
     const { x, o, xId, oId } = await matchPair('join_ranked_queue', ['ranked-win-0001', 'ranked-lose-0002']);
     const xElo = once<{ newElo: number; delta: number }>(x, 'elo_update');
     const oElo = once<{ newElo: number; delta: number }>(o, 'elo_update');
@@ -110,10 +116,10 @@ describe('Ranked mode', () => {
 
     const winner = await request(serverAddress).get(`/api/player/${xId}`);
     expect(winner.status).toBe(200);
-    expect(winner.body).toMatchObject({ elo: 1016, rankedWins: 1, rankedLosses: 0, rank: 1 });
+    expect(winner.body).toMatchObject({ elo: 1016, rankedWins: 4, rankedLosses: 2, rank: 1 });
 
     const loser = await request(serverAddress).get(`/api/player/${oId}`);
-    expect(loser.body).toMatchObject({ elo: 984, rankedWins: 0, rankedLosses: 1 });
+    expect(loser.body).toMatchObject({ elo: 984, rankedWins: 2, rankedLosses: 4 });
 
     const board = await request(serverAddress).get('/api/player/leaderboard');
     expect(board.status).toBe(200);

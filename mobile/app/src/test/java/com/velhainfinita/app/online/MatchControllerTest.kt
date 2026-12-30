@@ -1,5 +1,8 @@
 package com.velhainfinita.app.online
 
+import com.velhainfinita.app.data.PlacementGame
+import com.velhainfinita.app.data.PlacementProgress
+import com.velhainfinita.app.game.Difficulty
 import com.velhainfinita.app.game.Player
 import com.velhainfinita.app.game.createInitialState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -116,6 +119,39 @@ class MatchControllerTest {
         transport.fire("game_update", json(X_WINS))
         transport.fire("elo_update", json("""{"newElo":1016,"delta":16}"""))
         assertEquals(EloChange(1016, 16), c.state.value.eloChange)
+    }
+
+    @Test fun `game_start contra a CPU guarda o nível e a partida de classificação`() = runTest(UnconfinedTestDispatcher()) {
+        val c = controller()
+        transport.fire("game_start", json("""{"symbol":"X","opponentName":"CPU","opponentBot":"hard","placement":{"game":2,"total":5}}"""))
+        val s = c.state.value
+        assertEquals(MatchPhase.PLAYING, s.phase)
+        assertEquals(Difficulty.HARD, s.opponentBot)
+        assertEquals(PlacementGame(2, 5), s.placement)
+    }
+
+    @Test fun `game_start com campos novos estranhos não descarta o evento`() = runTest(UnconfinedTestDispatcher()) {
+        val c = controller()
+        transport.fire("game_start", json("""{"symbol":"O","opponentName":"Bia","opponentBot":"godlike","placement":{"game":9,"total":5}}"""))
+        val s = c.state.value
+        assertEquals(MatchPhase.PLAYING, s.phase)
+        assertNull(s.opponentBot)
+        assertNull(s.placement)
+    }
+
+    @Test fun `elo_update de classificação guarda o progresso`() = runTest(UnconfinedTestDispatcher()) {
+        val c = playing()
+        transport.fire("game_update", json(X_WINS))
+        transport.fire("elo_update", json("""{"newElo":1032,"delta":32,"placement":{"played":1,"total":5}}"""))
+        assertEquals(EloChange(1032, 32, PlacementProgress(1, 5)), c.state.value.eloChange)
+    }
+
+    @Test fun `sair da partida limpa CPU e classificação`() = runTest(UnconfinedTestDispatcher()) {
+        val c = controller()
+        transport.fire("game_start", json("""{"symbol":"X","opponentName":"CPU","opponentBot":"easy","placement":{"game":1,"total":5}}"""))
+        c.leave()
+        assertNull(c.state.value.opponentBot)
+        assertNull(c.state.value.placement)
     }
 
     @Test fun `queue_timeout volta ao início com aviso`() = runTest(UnconfinedTestDispatcher()) {

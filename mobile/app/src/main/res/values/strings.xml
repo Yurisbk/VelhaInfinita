@@ -106,6 +106,7 @@
     <string name="vs_opponent">vs %1$s</string>
     <string name="queue_position">Posição na fila: #%1$d</string>
     <string name="queue_expires">A busca expira em 60 segundos</string>
+    <string name="queue_bot_hint">Se ninguém aparecer em 15 segundos, você joga contra a CPU.</string>
     <string name="opponent_abandoned">🏆 O oponente abandonou: vitória sua!</string>
     <string name="opponent_left">O oponente saiu da sala.</string>
     <string name="elo_change">ELO: %1$d (%2$s)</string>
@@ -144,13 +145,18 @@
     <string name="ranked_title">🏆 Partida Ranqueada</string>
     <string name="search_ranked">Procurar partida ranqueada</string>
     <string name="searching_ranked">Procurando oponente ranqueado…</string>
-    <string name="ranked_hint">Vitória ganha e derrota perde ELO (K=32). Abandonar conta como derrota.</string>
+    <string name="ranked_hint">As 5 primeiras partidas são de classificação e valem o dobro de ELO; sem ninguém online, você joga contra a CPU. Depois, só contra pessoas: vitória ganha e derrota perde ELO (K=32). Abandonar conta como derrota.</string>
+    <string name="bot_name">CPU · %1$s</string>
+    <string name="placement_game">Partida de classificação %1$d de %2$d</string>
+    <string name="vs_bot_notice">Ninguém online agora: esta partida de classificação é contra a CPU.</string>
+    <string name="placement_progress">Classificação: %1$d de %2$d</string>
+    <string name="placement_done">Classificação concluída! Você entrou no ranking.</string>
 
     <!-- Ranking (M6) -->
     <string name="ranking_title">📊 Ranking</string>
     <string name="top10">Top 10</string>
     <string name="my_position">Minha posição</string>
-    <string name="not_ranked">Jogue uma ranqueada para entrar no ranking</string>
+    <string name="not_ranked">Jogue 5 ranqueadas de classificação para entrar no ranking</string>
     <string name="ranking_loading">Carregando ranking…</string>
     <string name="ranking_empty">Ninguém no ranking ainda. Seja o primeiro!</string>
     <string name="ranking_error">Não foi possível carregar o ranking.</string>
@@ -166,6 +172,9 @@
     <string name="stat_rank_value">#%1$d</string>
     <string name="stat_none">—</string>
     <string name="stats_cd">ELO %1$s, posição %2$s, %3$d vitórias, %4$d derrotas</string>
+    <string name="stat_placement">Classificação</string>
+    <string name="stat_placement_value">%1$d/%2$d</string>
+    <string name="stats_placement_cd">ELO %1$s, classificação %2$d de %3$d, %4$d vitórias, %5$d derrotas</string>
 
     <!-- Perfil -->
     <string name="profile_title">👤 Meu Perfil</string>
